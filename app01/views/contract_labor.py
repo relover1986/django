@@ -373,6 +373,38 @@ def design_upload(request):
         return title_, headers_, rows_
 
     if request.method == 'POST':
+        # ==== 手填（网页表单）优先；没填则回退到上传的 Excel ====
+        import json as _mf_json
+        _MF_HEADERS = ['编号', '单位工程名称', '分部工程名称', '桩号', '单元工程名称', '单元工程量',
+                       '日期', '岩体地质特征', '开挖尺寸', '钻孔直径', '药卷直径',
+                       '主爆孔角度（°）', '主爆孔钻孔深度（m）', '主爆孔孔数（个）', '主爆孔单孔药量（kg）',
+                       '掏槽孔角度', '掏槽孔钻孔深度', '掏槽孔孔数', '掏槽孔单孔药量',
+                       '辅助孔间排距', '辅助孔钻孔深度', '辅助孔孔数', '辅助孔单孔药量',
+                       '周边孔间距', '周边孔钻孔深度', '周边孔孔数', '周边孔单孔药量',
+                       '堵塞长度', '炮孔总数', '最大单响药量', '单位耗药量',
+                       '导爆索', '数码电子雷管', '总装药量']
+        _mf = {}
+        for _k, _v in request.POST.items():
+            if _k.startswith('mf_') and str(_v).strip():
+                _mf[_k[3:]] = str(_v).strip()
+        _pt_headers = ['编号', '名称', '孔径', '孔深（m）', '单孔药量（kg）', '总药量（kg）', '孔数', '药卷直径']
+        _pt_rows = []
+        try:
+            _ptj = _mf_json.loads(request.POST.get('pt_json') or '{}')
+        except Exception as _e:
+            print('=== 设计批量 pt_json 解析失败:', repr(_e), flush=True)
+            _ptj = {}
+        if isinstance(_ptj, dict):
+            _h = _ptj.get('headers') or []
+            if len(_h) == 8:
+                _pt_headers = [str(x) for x in _h]
+            for _r in (_ptj.get('rows') or []):
+                if isinstance(_r, list):
+                    _rv = ['' if x is None else str(x).strip() for x in _r]
+                    if any(_rv):
+                        _pt_rows.append(_rv)
+        if _mf or _pt_rows:
+            print('=== 设计批量 手填: 数据%d项 参数表%d行' % (len(_mf), len(_pt_rows)), flush=True)
         data_files = [f for f in request.FILES.getlist('file_data')
                       if f.name.lower().endswith('.xlsx')]
         table_files = [f for f in request.FILES.getlist('file_table')
@@ -386,21 +418,66 @@ def design_upload(request):
             data_files = allx[:1]
             if not table_files:
                 table_files = allx[1:2]
-        if not data_files or not tpls:
+        if (not data_files and not _mf) or not tpls:
             return render(request, 'kztqhp.html',
-                          {'error': '请上传 1 个数据 Excel(.xlsx) 和至少 1 个 Word 模板(.docx)；爆破参数设计表 Excel 可选'})
+                          {'error': '请在网页上填写数据面板，或上传 1 个数据 Excel(.xlsx)；并至少选 1 个 Word 模板(.docx)'})
         # 上传指纹：用于核对"这次到底用了哪份文件/哪个进程的代码"
         import hashlib as _hl
-        _db = data_files[0].read()
-        data_files[0].seek(0)
-        _tb = table_files[0].read() if table_files else b''
-        if table_files:
-            table_files[0].seek(0)
-        print('=== 设计批量 上传: ver=%s pid=%d data=%s(%dB,md5=%s) table=%s(%dB,md5=%s) tpls=%s'
-              % (DESIGN_VER, os.getpid(), data_files[0].name, len(_db), _hl.md5(_db).hexdigest()[:10],
-                 table_files[0].name if table_files else '-', len(_tb), _hl.md5(_tb).hexdigest()[:10],
-                 [f.name for f in tpls]), flush=True)
-        ws, ws_f = _open_xlsx_pair(data_files[0])
+        if data_files:
+            _db = data_files[0].read()
+            data_files[0].seek(0)
+            _tb = table_files[0].read() if table_files else b''
+            if table_files:
+                table_files[0].seek(0)
+            print('=== 设计批量 上传: ver=%s pid=%d data=%s(%dB,md5=%s) table=%s(%dB,md5=%s) tpls=%s'
+                  % (DESIGN_VER, os.getpid(), data_files[0].name, len(_db), _hl.md5(_db).hexdigest()[:10],
+                     table_files[0].name if table_files else '-', len(_tb), _hl.md5(_tb).hexdigest()[:10],
+                     [f.name for f in tpls]), flush=True)
+        else:
+            print('=== 设计批量 手填(无上传Excel): data=- tpls=%s' % [f.name for f in tpls], flush=True)
+        if data_files:
+            ws, ws_f = _open_xlsx_pair(data_files[0])
+        else:
+            ws, ws_f = None, None
+        # —— 手填合并：手填优先，空项回退到上传 Excel 的最后一行 ——
+        if _mf:
+            _heads, _base = [], {}
+            if ws is not None:
+                for _c in range(1, ws.max_column + 1):
+                    _h = _cell_value(ws, ws_f, 1, _c)
+                    if _h is not None and str(_h).strip():
+                        _heads.append(str(_h).strip())
+                _lr = None
+                for _r in range(2, ws.max_row + 1):
+                    if any(str(_cell_value(ws, ws_f, _r, _c) or '').strip() for _c in range(1, ws.max_column + 1)):
+                        _lr = _r
+                if _lr:
+                    for _i, _h in enumerate(_heads, 1):
+                        _v = _cell_value(ws, ws_f, _lr, _i)
+                        if _v is not None and str(_v).strip():
+                            _base[_h] = cell_text(_v)
+            for _h in _MF_HEADERS:
+                if _h not in _heads:
+                    _heads.append(_h)
+            _wb = Workbook()
+            _ws2 = _wb.active
+            _ws2.title = 'Sheet1'
+            for _i, _h in enumerate(_heads, 1):
+                _ws2.cell(1, _i, _h)
+            for _i, _h in enumerate(_heads, 1):
+                _v = _mf.get(_h) or _base.get(_h) or ''
+                if str(_v).strip() == '':
+                    continue
+                _ev = _v
+                if _re.fullmatch(r'-?\d+(\.\d+)?', str(_v).strip()):
+                    try:
+                        _f = float(_v)
+                        _ev = int(_f) if _f.is_integer() else _f
+                    except Exception:
+                        _ev = _v
+                _ws2.cell(2, _i, _ev)
+            ws, ws_f = _ws2, _ws2
+            print('=== 设计批量 手填合成: %d 列(手填%d项/Excel兜底%d项)' % (len(_heads), len(_mf), len(_base)), flush=True)
         # 编号列：表头含「编号」优先，否则第3列（合同姓名位；实测该列即 45m3/100m3）
         code_col = 3
         for c in range(1, ws.max_column + 1):
@@ -412,7 +489,26 @@ def design_upload(request):
         table_title = None
         table_headers = None
         table_rows = None
-        if table_files:
+        if _pt_rows:
+            table_title = '爆破参数设计表'
+            table_headers = _pt_headers
+            table_rows = list(_pt_rows)
+            # 末行自动补「合计」（除非用户自己写了合计行）
+            if not any('合计' in str(c) for c in table_rows[-1]):
+                _sq, _sn = 0.0, 0.0
+                for _r in table_rows:
+                    try:
+                        _sq += float(str(_r[5]).replace(',', '')) if str(_r[5]).strip() else 0.0
+                    except Exception:
+                        pass
+                    try:
+                        _sn += float(str(_r[6]).replace(',', '')) if str(_r[6]).strip() else 0.0
+                    except Exception:
+                        pass
+                table_rows.append(['', '合计', '', '', '',
+                                   str(round(_sq, 2)), str(int(round(_sn))), ''])
+            print('=== 设计批量 手填参数表: %d 行(含合计)' % len(table_rows), flush=True)
+        elif table_files:
             table_title, table_headers, table_rows = read_table_xlsx(table_files[0])
         tpl_data = []
         for tf in tpls:
