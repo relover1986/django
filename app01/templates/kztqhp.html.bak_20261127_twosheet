@@ -1,0 +1,100 @@
+{% extends "home.html" %}
+{% block content %}
+<br><br>
+<div style="margin: 20px;">
+    <h4>设计批量处理 · 上传</h4>
+    {% if error %}<p style="color: #c0392b; font-weight: bold;">{{ error }}</p>{% endif %}
+{% verbatim %}
+    <p>1. <strong>数据 Excel</strong>：<strong>只取数据区最后一条非空行</strong>出文档（第 1 行表头，编号列表头写「编号」）</p>
+    <p>2. <strong>爆破参数设计表 Excel</strong>（可选）：整张表（含表头）插入 Word 模板里 <strong>{{table}}</strong> 的位置，横向 A4 一页</p>
+    <p>3. <strong>Word 模板</strong>：可上传多个；最后一行 x 每个模板各出一份</p>
+    <p>4. 模板占位符写双花括号：{{编号}}、{{单元工程量}}……只替换花括号内内容，正文同名词不受影响</p>
+    <p>5. 没被替换的 {{xxx}} 会原样留在文档里（未命中也会记入服务器日志）</p>
+{% endverbatim %}
+    <p style="color: #2c3e50; background: #f4f6f8; padding: 8px 10px; border-left: 4px solid #007bff;">
+        <strong>图（可选，5 个图位）</strong>：上传了就用你上传的；<strong>没上传则自动取后台图库</strong>里对应围岩级别的默认图。<br>
+        图1 装药结构图（掏槽+辅助+周边三段合成，传 1 张）／图2 掏槽孔刨面图／图3 钻孔布置平面图（单位cm）／图4 起爆顺序及起爆网络联接图／图5 警戒区域示意图。<br>
+        围岩级别取自数据 Excel 最后一行的「岩体地质特征」（如「Ⅲ级岩石方洞挖」→ 用Ⅲ类图库）。
+    </p>
+</div>
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div style="margin: 20px;">
+        <div style="margin: 14px 0;">
+            <label style="display:block; font-weight:bold; margin-bottom:6px;">① 数据 Excel（.xlsx）</label>
+            <input type="file" name="file_data" accept=".xlsx" required>
+        </div>
+        <div style="margin: 14px 0;">
+            <label style="display:block; font-weight:bold; margin-bottom:6px;">② 爆破参数设计表 Excel（.xlsx，可选 —— 插入 {% verbatim %}{{table}}{% endverbatim %}）</label>
+            <input type="file" name="file_table" accept=".xlsx">
+        </div>
+        <div style="margin: 14px 0;">
+            <label style="display:block; font-weight:bold; margin-bottom:6px;">③ Word 模板（.docx，可多选）</label>
+            <input type="file" name="file" accept=".docx" multiple required>
+        </div>
+
+        <hr style="margin: 18px 0; border: none; border-top: 1px dashed #bbb;">
+        <p style="font-weight:bold; margin: 6px 0;">④ 图片（可选，留空则用后台默认图库）</p>
+
+        <div style="margin: 12px 0 0; padding: 10px 12px; background:#f4f8ff; border:1px dashed #9dbfe8; border-radius:5px;">
+            <label style="display:block; font-weight:bold; margin-bottom:6px;">批量导入（一次多选，按文件名自动归位）</label>
+            <input type="file" name="file_figs" accept=".png,.jpg,.jpeg" multiple style="width:100%;">
+            <div style="color:#5c6b7a; font-size:12px; margin-top:6px;">文件名里带 <strong>图1~图5</strong> 或 <strong>fig1~fig5</strong> 就自动进对应图位，例如「图3_钻孔布置.png」「fig2.png」。下面五个单独上传位仍可用，单独选了以单独的为准。</div>
+            <div id="figMapTip" style="color:#0a6b3d; font-size:12px; margin-top:6px;"></div>
+        </div>
+
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图1 装药结构图（三段合成，1 张）</label>
+            <input type="file" name="file_fig1" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图2 掏槽孔刨面图</label>
+            <input type="file" name="file_fig2" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图3 钻孔布置平面图（单位cm）</label>
+            <input type="file" name="file_fig3" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图4 起爆顺序及起爆网络联接图</label>
+            <input type="file" name="file_fig4" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图5 警戒区域示意图</label>
+            <input type="file" name="file_fig5" accept=".png,.jpg,.jpeg">
+        </div>
+
+        <script>
+        /* figBatchTip */
+        (function () {
+          var inp = document.querySelector('input[name="file_figs"]');
+          if (!inp) { return; }
+          var CN = { '一': '1', '二': '2', '三': '3', '四': '4', '五': '5' };
+          inp.addEventListener('change', function () {
+            var tip = document.getElementById('figMapTip');
+            if (!tip) { return; }
+            var hit = [], miss = [], dup = [], seen = {};
+            for (var i = 0; i < inp.files.length; i++) {
+              var name = inp.files[i].name;
+              var m = name.match(/(?:图|fig)[\s_\-]*([1-5一二三四五])/i);
+              if (!m) { miss.push(name); continue; }
+              var n = CN[m[1]] || m[1];
+              if (seen[n]) { dup.push('图' + n); continue; }
+              seen[n] = 1;
+              hit.push('图' + n + ' ← ' + name);
+            }
+            var out = [];
+            if (hit.length) { out.push('已归位：' + hit.join('；')); }
+            if (dup.length) { out.push('同名冲突（只取一张）：' + dup.join('、')); }
+            if (miss.length) { out.push('认不出图位（会被忽略）：' + miss.join('、')); }
+            tip.innerHTML = out.join('<br>');
+          });
+        })();
+        </script>
+
+        <input type="submit" value="开始生成"
+               style="padding: 10px 20px; background: #007bff; color: white; border: none;">
+        <a href="/home/kztqhp/" style="margin-left: 14px;">返回列表</a>
+    </div>
+</form>
+{% endblock %}

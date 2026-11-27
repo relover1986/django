@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>装药结构图 · 三段合一（掏槽 / 辅助 / 周边）</title>
+<style>
+  :root{ --line:#d7dee8; --ink:#22303f; --sub:#5c6b7a; --blue:#0a63c9; }
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px 20px 40px;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#f5f7fa}
+  h1{font-size:17px;margin:0 0 6px}
+  .hint{color:var(--sub);font-size:12.5px;margin:0 0 16px}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+  .toolbar button{padding:6px 14px;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer}
+  .toolbar button.main{background:var(--blue);border-color:var(--blue);color:#fff}
+  .toolbar label{font-size:12.5px;color:var(--sub)}
+  .toolbar input[type=number]{width:72px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;font-size:13px}
+  .blk{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px 8px;margin-bottom:16px;page-break-inside:avoid}
+  .blk h2{font-size:14px;margin:0 0 10px;color:var(--blue)}
+  .fields{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--sub);margin-bottom:8px}
+  .fields span.val{font-weight:bold;color:var(--ink)}
+  .fields input{width:76px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--ink)}
+  .figwrap{overflow:auto;background:#fff}
+  iframe{border:0;display:block;width:100%;background:#fff}
+  .cap{text-align:center;font-size:13px;color:var(--ink);padding:6px 0 2px}
+  @media print{
+    body{background:#fff;padding:0}
+    .toolbar,.hint,h1,.fields,.blk h2{display:none}
+    .blk{border:0;padding:0;margin:0 0 10mm}
+    .cap{font-size:10.5pt}
+  }
+</style>
+</head>
+<body>
+<h1>装药结构图 · 三段合一</h1>
+<p class="hint">掏槽 / 辅助 / 周边三个子图排在同一张图上，每段自己有输入框（孔深、单孔药量）；改数字即时重绘，可直接打印或截图存成一张图。<br>
+连续装药按 1 kg/m 折算：装药长度＝单孔药量，填塞＝孔深−装药长度。</p>
+
+<div class="toolbar">
+  <button class="main" onclick="window.print()">打印 / 存 PDF</button>
+  <button onclick="resetAll()">恢复默认</button>
+  <label>出图宽度 <input type="number" id="outw" value="160" min="80" max="400" step="5"> mm</label>
+  <label>药卷直径 <input type="number" id="dia" value="32" min="20" max="60" step="2"> mm</label>
+</div>
+
+<!-- （a）掏槽孔 -->
+<div class="blk" data-kind="cont" data-key="a">
+  <h2>（a）掏槽孔</h2>
+  <div class="fields">
+    孔深 <input type="number" id="aL" value="2.4" step="0.05" min="0.3"> m　
+    单孔药量 <input type="number" id="aQ" value="1.8" step="0.05" min="0.05"> kg　
+    填塞 <span class="val" id="aStem">0.60</span> m
+  </div>
+  <div class="figwrap"><iframe data-kind="cont" data-idx="a" loading="eager"></iframe></div>
+  <div class="cap" id="aCap"></div>
+</div>
+
+<!-- （b）辅助孔 -->
+<div class="blk" data-kind="cont" data-key="b">
+  <h2>（b）辅助孔</h2>
+  <div class="fields">
+    孔深 <input type="number" id="bL" value="2.15" step="0.05" min="0.3"> m　
+    单孔药量 <input type="number" id="bQ" value="1.5" step="0.05" min="0.05"> kg　
+    填塞 <span class="val" id="bStem">0.65</span> m
+  </div>
+  <div class="figwrap"><iframe data-kind="cont" data-idx="b" loading="eager"></iframe></div>
+  <div class="cap" id="bCap"></div>
+</div>
+
+<!-- （c）周边孔（间隔装药） -->
+<div class="blk" data-kind="inter" data-key="c">
+  <h2>（c）周边孔（间隔装药）</h2>
+  <div class="fields">
+    孔深 <input type="number" id="cL" value="2.15" step="0.05" min="0.3"> m　
+    装药段数 <input type="number" id="cN" value="3" step="1" min="2" max="10"> 段　
+    每段药量 <input type="number" id="cQ" value="0.3" step="0.05" min="0.05"> kg　
+    填塞 <input type="number" id="cStem" value="0.5" step="0.05" min="0"> m
+  </div>
+  <div class="figwrap"><iframe data-kind="inter" data-idx="c" loading="eager"></iframe></div>
+  <div class="cap" id="cCap"></div>
+</div>
+
+<script>
+(function(){
+  var f1 = function(v){ return (Math.round(v*100)/100).toFixed(2); };
+  function pxWidth(){
+    var mm = parseFloat(document.getElementById('outw').value) || 160;
+    // 96dpi 下 1mm ≈ 3.78px，再乘 2 倍给截图清晰度
+    return Math.max(900, Math.min(4000, Math.round(mm * 3.78 * 2)));
+  }
+  function contStem(L, Q){ return Math.max(0, L - Q); }
+  function setCaption(cap, label, L, Q, kind){
+    if (kind === 'cont'){
+      cap.textContent = '（' + label + '）孔深 ' + f1(L) + ' m　单孔药量 ' + f1(Q) + ' kg（连续装药）';
+    }
+  }
+  function build(kind, idx){
+    var L, Q, n, stem, dia, px = pxWidth();
+    dia = parseFloat(document.getElementById('dia').value) || 32;
+    if (idx === 'a' || idx === 'b'){
+      L = parseFloat(document.getElementById(idx + 'L').value) || 0;
+      Q = parseFloat(document.getElementById(idx + 'Q').value) || 0;
+      stem = contStem(L, Q);
+      document.getElementById(idx + 'Stem').textContent = f1(stem);
+      return '/zhuangyao-horizontal/?export=cont&px=' + px +
+             '&c_L=' + L + '&c_stem=' + stem + '&c_dia=' + dia + '&c_cl=0.3';
+    }
+    L = parseFloat(document.getElementById('cL').value) || 0;
+    n = Math.max(2, Math.min(10, parseInt(document.getElementById('cN').value) || 3));
+    Q = parseFloat(document.getElementById('cQ').value) || 0;
+    stem = parseFloat(document.getElementById('cStem').value) || 0;
+    return '/zhuangyao-horizontal/?export=inter&px=' + px +
+           '&i_L=' + L + '&i_n=' + n + '&i_ls=' + Q + '&i_q=' + Q + '&i_stem=' + stem;
+  }
+  function caption(idx){
+    var f1c = function(v){ return (Math.round(v*1000)/1000).toFixed(2); };
+    if (idx === 'a' || idx === 'b'){
+      var L = parseFloat(document.getElementById(idx + 'L').value) || 0;
+      var Q = parseFloat(document.getElementById(idx + 'Q').value) || 0;
+      var name = idx === 'a' ? 'a' : 'b';
+      var capEl = document.getElementById(idx + 'Cap');
+      capEl.textContent = '（' + name + '）' + (idx === 'a' ? '掏槽孔' : '辅助孔') +
+        '　孔深 ' + f1c(L) + ' m　单孔药量 ' + f1c(Q) + ' kg（连续装药）';
+      return;
+    }
+    var L2 = parseFloat(document.getElementById('cL').value) || 0;
+    var n2 = parseInt(document.getElementById('cN').value) || 3;
+    var Q2 = parseFloat(document.getElementById('cQ').value) || 0;
+    var S2 = parseFloat(document.getElementById('cStem').value) || 0;
+    var seg = Math.max(2, Math.min(10, n2));
+    var gap = (L2 - S2 - seg * Q2) / (seg - 1);
+    document.getElementById('cCap').textContent = '（c）周边孔　孔深 ' + f1c(L2) +
+      ' m　' + seg + ' 段×' + f1c(Q2) + ' kg（间隔 ' + (isFinite(gap) && gap > 0 ? f1c(gap) : '—') + ' m，填塞 ' + f1c(S2) + ' m）';
+  }
+  function refresh(idx){
+    var blk = document.querySelector('.blk[data-key="' + idx + '"]');
+    var fr = blk.querySelector('iframe');
+    fr.src = build(blk.dataset.kind, idx);
+    caption(idx);
+    fr.onload = function(){
+      try{
+        var d = fr.contentDocument;
+        var h = d.documentElement.scrollHeight || d.body.scrollHeight;
+        if (h > 100) fr.style.height = h + 'px';
+      }catch(e){}
+    };
+  }
+  function refreshAll(){ ['a', 'b', 'c'].forEach(refresh); }
+  window.resetAll = function(){
+    document.getElementById('aL').value = 2.4;  document.getElementById('aQ').value = 1.8;
+    document.getElementById('bL').value = 2.15; document.getElementById('bQ').value = 1.5;
+    document.getElementById('cL').value = 2.15; document.getElementById('cN').value = 3;
+    document.getElementById('cQ').value = 0.3;  document.getElementById('cStem').value = 0.5;
+    document.getElementById('outw').value = 160; document.getElementById('dia').value = 32;
+    refreshAll();
+  };
+  var t = null;
+  document.addEventListener('input', function(e){
+    if (!e.target.matches('input')) return;
+    clearTimeout(t);
+    t = setTimeout(refreshAll, 350);
+  });
+  refreshAll();
+})();
+</script>
+</body>
+</html>

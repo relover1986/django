@@ -2,211 +2,96 @@
 {% block content %}
 <br><br>
 <div style="margin: 20px;">
-    <h4>设计批量处理 · 上传（手填优先，Excel 兜底）</h4>
+    <h4>设计批量处理 · 上传</h4>
     {% if error %}<p style="color: #c0392b; font-weight: bold;">{{ error }}</p>{% endif %}
 {% verbatim %}
-    <p style="color:#5c6b7a; background:#f4f6f8; padding:8px 10px; border-left:4px solid #007bff; margin-bottom:10px;">
-        <strong>用法</strong>：上面板填数据（字段名＝原 Excel 表头，直接对应 Word 里 {{编号}} 这类占位符，留空则该占位符保持原样）；下面板填爆破参数设计表，整表插到 {{table}} 位置。<br>
-        页底的 Excel 位是兜底：<strong>手填写了就用手填，没填才读上传的 Excel</strong>。Word 模板必传；图片留空用后台图库。
-    </p>
+    <p>1. <strong>Excel（只传一个文件，两个 sheet）</strong>：<strong>第 1 个 sheet</strong> ＝ 爆破参数设计表（整表含表头，插到 Word 里 <strong>{{table}}</strong> 的位置）；<strong>第 2 个 sheet</strong> ＝ 数据表（第 1 行表头、编号列表头写「编号」，<strong>只取最后一条非空行</strong>出文档）</p>
+    <p>2. 只有一个 sheet 时按老办法当数据表用（不插参数表）</p>
+    <p>3. <strong>Word 模板</strong>：可上传多个；最后一行 x 每个模板各出一份</p>
+    <p>4. 模板占位符写双花括号：{{编号}}、{{单元工程量}}……只替换花括号内内容，正文同名词不受影响</p>
+    <p>5. 没被替换的 {{xxx}} 会原样留在文档里（未命中也会记入服务器日志）</p>
 {% endverbatim %}
+    <p style="color: #2c3e50; background: #f4f6f8; padding: 8px 10px; border-left: 4px solid #007bff;">
+        <strong>图（可选，5 个图位）</strong>：上传了就用你上传的；<strong>没上传则自动取后台图库</strong>里对应围岩级别的默认图。<br>
+        图1 装药结构图（掏槽+辅助+周边三段合成，传 1 张）／图2 掏槽孔刨面图／图3 钻孔布置平面图（单位cm）／图4 起爆顺序及起爆网络联接图／图5 警戒区域示意图。<br>
+        围岩级别取自数据 Excel 最后一行的「岩体地质特征」（如「Ⅲ级岩石方洞挖」→ 用Ⅲ类图库）。
+    </p>
 </div>
-
-<form method="post" enctype="multipart/form-data" id="mainform">
+<form method="post" enctype="multipart/form-data">
     {% csrf_token %}
-    <input type="hidden" name="pt_json" id="pt_json" value="">
     <div style="margin: 20px;">
-
-        <!-- ================= 上面板：数据 ================= -->
-        <div style="background:#fff; border:1px solid #e3e7ee; border-radius:6px; padding:14px 16px;">
-            <p style="margin:0 0 4px; font-weight:bold;">上面板 · 数据（原「数据 Excel」改为手填）</p>
-            <p style="color:#8794a5; font-size:12px; margin:0;">共 34 项，按原 Excel 表头分区；每项对应 Word 里的同名占位符。</p>
-
-            <div style="margin:16px 0 4px; padding-left:8px; border-left:3px solid #007bff; font-weight:bold; font-size:13.5px;">① 基本信息</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px 16px;">
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">编号</label><input name="mf_编号" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">单位工程名称</label><input name="mf_单位工程名称" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">分部工程名称</label><input name="mf_分部工程名称" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">桩号</label><input name="mf_桩号" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">单元工程名称</label><input name="mf_单元工程名称" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">单元工程量</label><input name="mf_单元工程量" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">日期</label><input type="date" name="mf_日期" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">岩体地质特征</label><input name="mf_岩体地质特征" placeholder="如 Ⅱ级岩石方洞挖" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">开挖尺寸</label><input name="mf_开挖尺寸" placeholder="如 8.9*5.7" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-            </div>
-
-            <div style="margin:16px 0 4px; padding-left:8px; border-left:3px solid #007bff; font-weight:bold; font-size:13.5px;">② 孔径</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px 16px;">
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">钻孔直径</label><input name="mf_钻孔直径" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">药卷直径</label><input name="mf_药卷直径" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-            </div>
-
-            <div style="margin:16px 0 4px; padding-left:8px; border-left:3px solid #007bff; font-weight:bold; font-size:13.5px;">③ 主爆孔</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px 16px;">
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">主爆孔角度（°）</label><input name="mf_主爆孔角度（°）" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">主爆孔钻孔深度（m）</label><input name="mf_主爆孔钻孔深度（m）" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">主爆孔孔数（个）</label><input name="mf_主爆孔孔数（个）" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">主爆孔单孔药量（kg）</label><input name="mf_主爆孔单孔药量（kg）" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-            </div>
-
-            <div style="margin:16px 0 4px; padding-left:8px; border-left:3px solid #007bff; font-weight:bold; font-size:13.5px;">④ 掏槽孔</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px 16px;">
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">掏槽孔角度</label><input name="mf_掏槽孔角度" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">掏槽孔钻孔深度</label><input name="mf_掏槽孔钻孔深度" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">掏槽孔孔数</label><input name="mf_掏槽孔孔数" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">掏槽孔单孔药量</label><input name="mf_掏槽孔单孔药量" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-            </div>
-
-            <div style="margin:16px 0 4px; padding-left:8px; border-left:3px solid #007bff; font-weight:bold; font-size:13.5px;">⑤ 辅助孔</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px 16px;">
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">辅助孔间排距</label><input name="mf_辅助孔间排距" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">辅助孔钻孔深度</label><input name="mf_辅助孔钻孔深度" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">辅助孔孔数</label><input name="mf_辅助孔孔数" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">辅助孔单孔药量</label><input name="mf_辅助孔单孔药量" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-            </div>
-
-            <div style="margin:16px 0 4px; padding-left:8px; border-left:3px solid #007bff; font-weight:bold; font-size:13.5px;">⑥ 周边孔及其他</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px 16px;">
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">周边孔间距</label><input name="mf_周边孔间距" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">周边孔钻孔深度</label><input name="mf_周边孔钻孔深度" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">周边孔孔数</label><input name="mf_周边孔孔数" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">周边孔单孔药量</label><input name="mf_周边孔单孔药量" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">堵塞长度</label><input name="mf_堵塞长度" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">炮孔总数</label><input name="mf_炮孔总数" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">最大单响药量</label><input name="mf_最大单响药量" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">单位耗药量</label><input name="mf_单位耗药量" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">导爆索</label><input name="mf_导爆索" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">数码电子雷管</label><input name="mf_数码电子雷管" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-                <div><label style="display:block; font-size:12.5px; color:#5c6b7a; margin-bottom:4px;">总装药量</label><input name="mf_总装药量" style="width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #cdd5df; border-radius:4px;"></div>
-            </div>
+        <div style="margin: 14px 0;">
+            <label style="display:block; font-weight:bold; margin-bottom:6px;">① Excel（.xlsx，一个文件两个 sheet：第 1 个＝爆破参数设计表，第 2 个＝数据表）</label>
+            <input type="file" name="file_data" accept=".xlsx" required>
+            <div style="color:#5c6b7a; font-size:12px; margin-top:4px;">参数表整表插到 <strong>{% verbatim %}{{table}}{% endverbatim %}</strong> 位置；数据表只取最后一条非空行出文档。只有一个 sheet 时按老办法当数据表用。</div>
+        </div>
+        <div style="margin: 14px 0;">
+            <label style="display:block; font-weight:bold; margin-bottom:6px;">② Word 模板（.docx，可多选）</label>
+            <input type="file" name="file" accept=".docx" multiple required>
         </div>
 
-        <hr style="border:none; border-top:2px solid #007bff; margin:22px 0;">
+        <hr style="margin: 18px 0; border: none; border-top: 1px dashed #bbb;">
+        <p style="font-weight:bold; margin: 6px 0;">③ 图片（可选，留空则用后台默认图库）</p>
 
-        <!-- ================= 下面板：参数表 ================= -->
-        <div style="background:#fff; border:1px solid #e3e7ee; border-radius:6px; padding:14px 16px;">
-            <p style="margin:0 0 4px; font-weight:bold;">下面板 · 爆破参数设计表（原「参数表 Excel」改为手填）</p>
-            <p style="color:#8794a5; font-size:12px; margin:0;">表头写死；行可加可删；整表插到 Word 里的 table 占位符位置；总药量留空则自动＝单孔药量×孔数，合计自动求和。</p>
-            <table id="ptable" style="border-collapse:collapse; width:100%; margin-top:8px; font-size:13px;">
-                <thead>
-                    <tr style="background:#eef3f9;">
-                        <th style="border:1px solid #d8dee7; padding:5px; width:56px;">编号</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:110px;">名称</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:70px;">孔径</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:90px;">孔深（m）</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:110px;">单孔药量（kg）</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:110px;">总药量（kg）</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:70px;">孔数</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:90px;">药卷直径</th>
-                        <th style="border:1px solid #d8dee7; padding:5px; width:52px;">操作</th>
-                    </tr>
-                </thead>
-                <tbody id="ptbody"></tbody>
-                <tfoot>
-                    <tr style="background:#f4f6f8; font-weight:bold;">
-                        <td style="border:1px solid #d8dee7; padding:5px;"></td>
-                        <td style="border:1px solid #d8dee7; padding:5px;">合计</td>
-                        <td style="border:1px solid #d8dee7; padding:5px;"></td>
-                        <td style="border:1px solid #d8dee7; padding:5px;"></td>
-                        <td style="border:1px solid #d8dee7; padding:5px;"></td>
-                        <td id="sumQ" style="border:1px solid #d8dee7; padding:5px;">0</td>
-                        <td id="sumN" style="border:1px solid #d8dee7; padding:5px;">0</td>
-                        <td style="border:1px solid #d8dee7; padding:5px;"></td>
-                        <td style="border:1px solid #d8dee7; padding:5px;"></td>
-                    </tr>
-                </tfoot>
-            </table>
-            <div style="margin-top:10px; display:flex; gap:8px; align-items:center;">
-                <button type="button" onclick="addRow()" style="padding:4px 10px; font-size:12.5px; background:#eef1f5; color:#3b4a5a; border:none; border-radius:3px; cursor:pointer;">＋ 加一行</button>
-                <button type="button" onclick="fillSeed()" style="padding:4px 10px; font-size:12.5px; background:#eef1f5; color:#3b4a5a; border:none; border-radius:3px; cursor:pointer;">填入示例 8 段</button>
-                <span style="color:#8794a5; font-size:12px;">点「加一行」会自动补行号</span>
-            </div>
+        <div style="margin: 12px 0 0; padding: 10px 12px; background:#f4f8ff; border:1px dashed #9dbfe8; border-radius:5px;">
+            <label style="display:block; font-weight:bold; margin-bottom:6px;">批量导入（一次多选，按文件名自动归位）</label>
+            <input type="file" name="file_figs" accept=".png,.jpg,.jpeg" multiple style="width:100%;">
+            <div style="color:#5c6b7a; font-size:12px; margin-top:6px;">文件名里带 <strong>图1~图5</strong> 或 <strong>fig1~fig5</strong> 就自动进对应图位，例如「图3_钻孔布置.png」「fig2.png」。下面五个单独上传位仍可用，单独选了以单独的为准。</div>
+            <div id="figMapTip" style="color:#0a6b3d; font-size:12px; margin-top:6px;"></div>
         </div>
 
-        <!-- ================= 页底：模板 / 图片 / 兜底 Excel ================= -->
-        <div style="background:#fbfcfd; border:1px solid #e3e7ee; border-radius:6px; padding:14px 16px; margin-top:22px;">
-            <p style="margin:0 0 10px; font-weight:bold;">页底 · Word 模板、图片与兜底 Excel</p>
-
-            <div style="margin: 12px 0;">
-                <label style="display:block; font-weight:bold; margin-bottom:6px;">Word 模板（.docx，可多选，必传）</label>
-                <input type="file" name="file" accept=".docx" multiple required>
-            </div>
-
-            <hr style="margin: 16px 0; border: none; border-top: 1px dashed #bbb;">
-            <p style="font-weight:bold; margin: 6px 0;">图片（可选，留空则用后台默认图库）</p>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px;">
-                <div><label style="display:block; margin-bottom:4px; font-size:12.5px;">图1 装药结构图（三段合成，1 张）</label><input type="file" name="file_fig1" accept=".png,.jpg,.jpeg"></div>
-                <div><label style="display:block; margin-bottom:4px; font-size:12.5px;">图2 掏槽孔刨面图</label><input type="file" name="file_fig2" accept=".png,.jpg,.jpeg"></div>
-                <div><label style="display:block; margin-bottom:4px; font-size:12.5px;">图3 钻孔布置平面图（单位cm）</label><input type="file" name="file_fig3" accept=".png,.jpg,.jpeg"></div>
-                <div><label style="display:block; margin-bottom:4px; font-size:12.5px;">图4 起爆顺序及起爆网络联接图</label><input type="file" name="file_fig4" accept=".png,.jpg,.jpeg"></div>
-                <div><label style="display:block; margin-bottom:4px; font-size:12.5px;">图5 警戒区域示意图</label><input type="file" name="file_fig5" accept=".png,.jpg,.jpeg"></div>
-            </div>
-
-            <hr style="margin: 16px 0; border: none; border-top: 1px dashed #bbb;">
-            <p style="font-weight:bold; margin: 6px 0;">兜底 Excel（可选 —— 上面两个面板填了就不用传）</p>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px;">
-                <div><label style="display:block; margin-bottom:4px; font-size:12.5px;">数据 Excel（.xlsx，可选）</label><input type="file" name="file_data" accept=".xlsx"></div>
-                <div><label style="display:block; margin-bottom:4px; font-size:12.5px;">爆破参数设计表 Excel（.xlsx，可选）</label><input type="file" name="file_table" accept=".xlsx"></div>
-            </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图1 装药结构图（三段合成，1 张）</label>
+            <input type="file" name="file_fig1" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图2 掏槽孔刨面图</label>
+            <input type="file" name="file_fig2" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图3 钻孔布置平面图（单位cm）</label>
+            <input type="file" name="file_fig3" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图4 起爆顺序及起爆网络联接图</label>
+            <input type="file" name="file_fig4" accept=".png,.jpg,.jpeg">
+        </div>
+        <div style="margin: 12px 0;">
+            <label style="display:block; margin-bottom:6px;">图5 警戒区域示意图</label>
+            <input type="file" name="file_fig5" accept=".png,.jpg,.jpeg">
         </div>
 
-        <!-- ================= 提交 ================= -->
-        <div style="margin-top:20px; padding-top:16px; border-top:1px dashed #c6cedb; display:flex; align-items:center; gap:14px;">
-            <button type="submit" style="padding:10px 20px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer;">参数上传</button>
-            <span style="color:#8794a5; font-size:12px;">提交上下两个面板（手填优先；留空项回退到兜底 Excel）</span>
-            <a href="/home/kztqhp/" style="margin-left:auto;">返回列表</a>
-        </div>
+        <script>
+        /* figBatchTip */
+        (function () {
+          var inp = document.querySelector('input[name="file_figs"]');
+          if (!inp) { return; }
+          var CN = { '一': '1', '二': '2', '三': '3', '四': '4', '五': '5' };
+          inp.addEventListener('change', function () {
+            var tip = document.getElementById('figMapTip');
+            if (!tip) { return; }
+            var hit = [], miss = [], dup = [], seen = {};
+            for (var i = 0; i < inp.files.length; i++) {
+              var name = inp.files[i].name;
+              var m = name.match(/(?:图|fig)[\s_\-]*([1-5一二三四五])/i);
+              if (!m) { miss.push(name); continue; }
+              var n = CN[m[1]] || m[1];
+              if (seen[n]) { dup.push('图' + n); continue; }
+              seen[n] = 1;
+              hit.push('图' + n + ' ← ' + name);
+            }
+            var out = [];
+            if (hit.length) { out.push('已归位：' + hit.join('；')); }
+            if (dup.length) { out.push('同名冲突（只取一张）：' + dup.join('、')); }
+            if (miss.length) { out.push('认不出图位（会被忽略）：' + miss.join('、')); }
+            tip.innerHTML = out.join('<br>');
+          });
+        })();
+        </script>
+
+        <input type="submit" value="开始生成"
+               style="padding: 10px 20px; background: #007bff; color: white; border: none;">
+        <a href="/home/kztqhp/" style="margin-left: 14px;">返回列表</a>
     </div>
 </form>
-
-<script>
-var PT_HEADERS = ['编号','名称','孔径','孔深（m）','单孔药量（kg）','总药量（kg）','孔数','药卷直径'];
-var SEED = [
-  ['1','掏槽孔',42,1.4,0.9,10.8,12,32],
-  ['2','辅助孔',42,1.35,0.6,4.8,8,32],
-  ['3','辅助孔',42,1.25,0.6,7.2,12,32],
-  ['4','辅助孔',42,1.2,0.6,4.8,8,32],
-  ['5','辅助孔',42,1.15,0.6,1.8,3,32],
-  ['6','辅助孔',42,1.15,0.6,3.6,6,32],
-  ['7','周边孔',42,1.15,0.3,8.7,29,32],
-  ['8','辅助孔',42,1.15,0.6,6,10,32]
-];
-function addRow(data){
-  var tb=document.getElementById('ptbody'), tr=document.createElement('tr');
-  var d=data||['','','','','','','',''];
-  var html='';
-  for(var i=0;i<8;i++){
-    html+='<td style="border:1px solid #d8dee7; padding:2px;"><input value="'+(d[i]===undefined?'':d[i])+'" oninput="recalc()" style="width:100%; box-sizing:border-box; border:none; background:transparent; text-align:center; font-size:13px; padding:2px;"></td>';
-  }
-  html+='<td style="border:1px solid #d8dee7; padding:2px; text-align:center;"><button type="button" onclick="delRow(this)" style="padding:3px 8px; font-size:12px; background:#eef1f5; color:#3b4a5a; border:none; border-radius:3px; cursor:pointer;">删</button></td>';
-  tr.innerHTML=html;
-  tb.appendChild(tr);
-  if(!data){ tr.querySelectorAll('input')[0].value=String(tb.querySelectorAll('tr').length); }
-  recalc();
-}
-function delRow(btn){ btn.closest('tr').remove(); recalc(); }
-function rows(){ return Array.prototype.slice.call(document.querySelectorAll('#ptbody tr')); }
-function recalc(){
-  var q=0,n=0;
-  rows().forEach(function(tr){
-    var ins=tr.querySelectorAll('input');
-    var per=parseFloat(ins[4].value)||0, cnt=parseFloat(ins[6].value)||0;
-    if(!String(ins[5].value).trim() && per && cnt){ ins[5].value=String(Math.round(per*cnt*100)/100); }
-    q+=parseFloat(ins[5].value)||0; n+=cnt;
-  });
-  document.getElementById('sumQ').textContent=(Math.round(q*100)/100);
-  document.getElementById('sumN').textContent=n;
-}
-function fillSeed(){ document.getElementById('ptbody').innerHTML=''; SEED.forEach(function(r){addRow(r);}); recalc(); }
-document.getElementById('mainform').addEventListener('submit', function(){
-  var out={headers:PT_HEADERS, rows:[]};
-  rows().forEach(function(tr){
-    var ins=tr.querySelectorAll('input'), arr=[];
-    for(var i=0;i<8;i++){ arr.push(String(ins[i].value).trim()); }
-    if(arr.join('').trim()!==''){ out.rows.push(arr); }
-  });
-  document.getElementById('pt_json').value=JSON.stringify(out);
-});
-addRow(); recalc();
-</script>
 {% endblock %}

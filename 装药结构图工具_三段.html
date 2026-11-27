@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>装药结构图 · 三段合一（掏槽 / 辅助 / 周边）</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2a36;background:#f4f6f9}
+  .wrap{padding:14px 16px 40px}
+  h1{font-size:16px;margin:0 0 4px}
+  .hint{color:#5c6b7a;font-size:12.5px;margin:0 0 12px;line-height:1.6}
+  .panel{background:#fff;border:1px solid #dbe2ec;border-radius:8px;padding:12px 14px;margin-bottom:14px}
+  .grp{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed #e6ebf2}
+  .grp:last-child{border-bottom:0}
+  .grp b{font-size:13px;color:#0a63c9;min-width:152px}
+  .grp label{font-size:12.5px;color:#5c6b7a}
+  .grp input{width:78px;padding:4px 6px;border:1px solid #cdd5df;border-radius:4px;font-size:13px;color:#1d2a36;text-align:center}
+  .grp .auto{font-size:12.5px;color:#0a6b3d}
+  .row2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .row2 button{padding:6px 14px;font-size:13px;border:1px solid #cdd5df;background:#fff;border-radius:4px;cursor:pointer}
+  .row2 button.main{background:#0a63c9;border-color:#0a63c9;color:#fff}
+  .row2 select{padding:4px 6px;border:1px solid #cdd5df;border-radius:4px;font-size:12.5px}
+  .err{color:#c0392b;font-size:13px;margin-top:8px;min-height:18px}
+  .stage{background:#fff;border:1px solid #dbe2ec;border-radius:8px;padding:10px;overflow:auto}
+  .stage svg{display:block;width:100%;height:auto}
+  @media print{
+    body{background:#fff}
+    .wrap{padding:0}
+    h1,.hint,.panel{display:none}
+    .stage{border:0;padding:0;border-radius:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>装药结构图 · 三段合一</h1>
+  <p class="hint">上面填三个孔型的参数，下面自动出图 —— 掏槽 / 辅助 / 周边排在同一张图上，带图题，可直接打印或导出 PNG 插进 Word。<br>
+  连续装药按 1 kg/m 折算：装药长度＝单孔药量，填塞＝孔深−装药长度（自动显示）。<br>孔深可填单值（2.4）或范围（2.2~2.6）——填范围时按<b>上限</b>画图、图上标注写范围，填塞按上限算。</p>
+
+  <div class="panel">
+    <div class="grp">
+      <b>（a）掏槽孔 · 连续装药</b>
+      <label>孔深 <input type="text" id="a_L" value="2.4" placeholder="2.2 或 2.2~2.6" style="width:96px"> m</label>
+      <label>单孔药量 <input type="number" id="a_Q" value="1.8" step="0.05" min="0.05"> kg</label>
+      <span class="auto" id="a_auto">填塞 0.60 m</span>
+    </div>
+    <div class="grp">
+      <b>（b）辅助孔 · 连续装药</b>
+      <label>孔深 <input type="text" id="b_L" value="2.15" placeholder="2.2 或 2.2~2.6" style="width:96px"> m</label>
+      <label>单孔药量 <input type="number" id="b_Q" value="1.5" step="0.05" min="0.05"> kg</label>
+      <span class="auto" id="b_auto">填塞 0.65 m</span>
+    </div>
+    <div class="grp">
+      <b>（c）周边孔 · 间隔装药</b>
+      <label>孔深 <input type="text" id="p_L" value="2.15" placeholder="2.2 或 2.2~2.6" style="width:96px"> m</label>
+      <label>段数 <input type="number" id="p_N" value="2" step="1" min="1" max="10"> 段</label>
+      <label>每段药量 <input type="number" id="p_Q" value="0.3" step="0.05" min="0.05"> kg</label>
+      <label>填塞 <input type="number" id="p_S" value="0.5" step="0.05" min="0"> m</label>
+      <label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="p_cord" checked style="width:auto"> 带导爆索</label>
+      <span class="auto" id="p_auto"></span>
+    </div>
+    <div class="grp">
+      <b>公共</b>
+      <label>药卷直径 <input type="number" id="dia" value="32" step="2" min="20" max="60"> mm</label>
+      <label>单节药卷长 <input type="number" id="cl" value="0.3" step="0.05" min="0.05" max="1"> m</label>
+      <label>出图宽度 <input type="number" id="outw" value="160" step="5" min="60" max="400"> mm</label>
+      <label>字体 <select id="font"><option value="simsun">宋体</option><option value="yahei">微软雅黑</option></select></label>
+      <span style="font-size:12.5px;color:#5c6b7a">字号 <button type="button" id="fsDown" style="padding:2px 8px">A−</button> <span id="fsVal">100%</span> <button type="button" id="fsUp" style="padding:2px 8px">A+</button></span>
+    </div>
+    <div class="row2">
+      <button type="button" class="main" id="png">导出 PNG（300dpi）</button>
+      <button type="button" id="svg">导出 SVG</button>
+      <button type="button" id="print">打印 / 存 PDF</button>
+      <button type="button" id="reset">恢复默认</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="stage"><div id="canvas"></div></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+const $ = id => document.getElementById(id);
+  const FONTS = {
+    simsun:"SimSun, 宋体, serif",
+    yahei:"'Microsoft YaHei', 'PingFang SC', sans-serif"
+  };
+  let FONTKEY = "simsun";
+  const fontFamily = () => FONTS[FONTKEY] || FONTS.simsun;
+  const DEFS = '<defs><marker id="arw" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#111"/></marker></defs>';
+  const CUR = {w:1000, h:300};
+
+  let FS = 1;
+  let TAB = "cont";
+
+  const DEFAULTS = {
+    c_L:"4", c_stem:"1.7", c_dia:"32", c_cl:"0.3",
+    i_L:"3.5", i_n:"3", i_ls:"0.3", i_q:"0.3", i_stem:"0.5",
+    outw:"160"
+  };
+
+  /* ---------- 基础工具 ---------- */
+  const T = n => n * FS;                       // 字号随倍率缩放
+  const f1 = v => { const r = Math.round(v*1000)/1000; return String(r); };
+  const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const units = s => { let u = 0; for (const ch of s) u += /[\u4e00-\u9fa5\uff00-\uffef]/.test(ch) ? 1 : 0.58; return Math.max(u, 0.6); };
+  const fitT = (text, size, avail) => Math.max(7, Math.min(size, avail / units(text)));
+
+  const txt = (x, y, text, size, anchor, weight) =>
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size.toFixed(1)}"` +
+    ` text-anchor="${anchor || 'middle'}"${weight ? ` font-weight="${weight}"` : ''} fill="#111">${esc(text)}</text>`;
+
+  const vln = (x, y1, y2, w, color) =>
+    `<line x1="${x.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y2.toFixed(1)}"` +
+    ` stroke="${color || '#111'}" stroke-width="${w || 0.75}"/>`;
+
+  function dimH(o, x1, x2, y, text, size, above, arrows, availExtra){
+    const mk = arrows === false ? '' : ' marker-start="url(#arw)" marker-end="url(#arw)"';
+    o.push(`<line x1="${x1.toFixed(1)}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y}" stroke="#111" stroke-width="0.9"${mk}/>`);
+    if (arrows === false){
+      o.push(`<line x1="${x1.toFixed(1)}" y1="${y - 3.2}" x2="${x1.toFixed(1)}" y2="${y + 3.2}" stroke="#111" stroke-width="1.1"/>`);
+      o.push(`<line x1="${x2.toFixed(1)}" y1="${y - 3.2}" x2="${x2.toFixed(1)}" y2="${y + 3.2}" stroke="#111" stroke-width="1.1"/>`);
+    }
+    const w = Math.abs(x2 - x1) - 2 + (availExtra || 0);
+    o.push(txt((x1 + x2) / 2, above ? y - 10 : y + size + 5, text, fitT(text, size, w), 'middle'));
+  }
+
+  function callout(o, text, x, y, anchor, pts, sizeIn){
+    const size = sizeIn;
+    o.push(txt(x, y, text, size, anchor));
+    const w = units(text) * size;
+    const sx = (anchor === 'end') ? x + 4 : x + w + 4;
+    const sy = y - size * 0.32;
+    const path = pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    o.push(`<polyline points="${sx.toFixed(1)},${sy.toFixed(1)} ${path}" fill="none" stroke="#111" stroke-width="0.9" marker-end="url(#arw)"/>`);
+  }
+
+  /* ---------- 参数读取与校验 ---------- */
+  const num = id => { const v = parseFloat(String($(id).value).replace(/[,\s]/g, '')); return isFinite(v) ? v : NaN; };
+
+  function readCont(){
+    return { L:num('c_L'), stem:num('c_stem'), dia:num('c_dia'), cl:num('c_cl') };
+  }
+  function validateCont(p){
+    if (!isFinite(p.L) || p.L <= 0) return "炮孔长要填大于 0 的数字";
+    if (!isFinite(p.stem) || p.stem < 0) return "填塞长度不能为负";
+    if (p.stem >= p.L) return "填塞长度必须小于炮孔长";
+    if (!isFinite(p.dia) || p.dia < 20 || p.dia > 300) return "药卷直径请填 20~300 mm";
+    if (!isFinite(p.cl) || p.cl <= 0 || p.cl > 1) return "单节药卷长请填 0~1 m";
+    return "";
+  }
+
+  function readInter(){
+    const L = num('i_L'), nRaw = num('i_n'), ls = num('i_ls'), q = num('i_q'), stem = num('i_stem');
+    const n = Math.round(nRaw);
+    const gap = (isFinite(L) && isFinite(ls) && isFinite(stem) && n > 1) ? (L - n*ls - stem) / (n - 1) : 0;
+    return {L, n, ls, q, stem, gap, qty: (isFinite(q) ? n*q : NaN)};
+  }
+  function validateInter(p){
+    if (!isFinite(p.L) || p.L <= 0) return "炮孔长要填大于 0 的数字";
+    if (!isFinite(p.n) || p.n < 1 || p.n > 10) return "装药段数请填 1~10 的整数";
+    if (!isFinite(p.ls) || p.ls <= 0) return "每段装药长要大于 0";
+    if (!isFinite(p.q) || p.q <= 0) return "每段药量要大于 0";
+    if (!isFinite(p.stem) || p.stem < 0) return "填塞长度不能为负";
+    if (p.n * p.ls + p.stem >= p.L) return "装药段 + 填塞已超过炮孔长，请减小装药或填塞";
+    if (p.gap < 0.02) return "间隔长度太小（＜0.02 m），请调整参数或缩短装药/填塞";
+    return "";
+  }
+
+  /* ---------- 图一：连续装药 ---------- */
+  function contFigure(p, uid){
+    const X0 = 96, X1 = 892, W = X1 - X0, H = 282;
+    const yD1 = 44, yD2 = 98, yCart = 126;
+    const HY = 146, HH = 64, HB = 210;
+    const yW = HB - 13;
+    const charge = p.L - p.stem;
+    const s = W / p.L;
+    const stemX = X0 + charge * s;
+    const n = Math.max(1, Math.round(charge / p.cl));
+    const o = [];
+    const clip = 'clip_' + uid;
+
+    /* 炮孔（白底） */
+    o.push(`<rect x="${X0}" y="${HY}" width="${W}" height="${HH}" fill="#fff"/>`);
+
+    /* 装药段：45°斜线（八节药卷） */
+    o.push(`<defs><clipPath id="${clip}"><rect x="${X0}" y="${HY}" width="${(stemX - X0).toFixed(1)}" height="${HH}"/></clipPath></defs>`);
+    o.push(`<g clip-path="url(#${clip})" stroke="#111" stroke-width="1">`);
+    for (let x = X0 - HH; x < stemX + 10; x += 78){
+      o.push(`<line x1="${x.toFixed(1)}" y1="${HB}" x2="${(x + HH).toFixed(1)}" y2="${HY}"/>`);
+    }
+    o.push(`</g>`);
+
+    /* 每两节一道分隔线 */
+    for (let k = 2; k < n; k += 2){
+      const x = X0 + (stemX - X0) * k / n;
+      o.push(vln(x, HY, HB, 0.8));
+    }
+
+    /* 填塞段（炮泥） */
+    o.push(`<rect x="${stemX.toFixed(1)}" y="${HY}" width="${(X1 - stemX).toFixed(1)}" height="${HH}" fill="#111"/>`);
+    o.push(`<rect x="${X0}" y="${HY}" width="${W}" height="${HH}" fill="none" stroke="#111" stroke-width="1.5"/>`);
+
+    /* 电子雷管 + 导线 */
+    o.push(`<rect x="${X0 + 7}" y="${yW - 9}" width="26" height="9" fill="#fff" stroke="#333" stroke-width="0.9"/>`);
+    o.push(`<line x1="${X0 + 33}" y1="${yW}" x2="936" y2="${yW}" stroke="#111" stroke-width="1.1"/>`);
+    o.push(`<rect x="936" y="${yW - 14}" width="22" height="28" fill="#fff" stroke="#111" stroke-width="1.1"/>`);
+
+    /* 尺寸线 */
+    o.push(vln(X0, 40, HY - 2), vln(X1, 40, HY - 2), vln(stemX, 94, HY - 2));
+    dimH(o, X0, X1, yD1, `炮孔长${(p.Ltxt || f1(p.L))}m`, T(14.5), true);
+    dimH(o, X0, stemX, yD2, `装药长度${f1(charge)}m`, T(13.5), true, false);
+    dimH(o, stemX, X1, yD2, `填塞段${(p.stemTxt || f1(p.stem))}m`, T(13.5), true, false);
+
+    const ct = `${n}节Φ${f1(p.dia)}药卷`;
+    o.push(txt((X0 + stemX) / 2, yCart, ct, fitT(ct, T(13), stemX - X0 - 14), 'middle'));
+
+    /* 引出标注 */
+    callout(o, '电子雷管', 8, 250, 'start', [[X0 + 12, yW - 4]], T(13.5));
+    const stx = Math.min(700, stemX + 26);
+    callout(o, '炮泥', stx, 250, 'start', [[stemX + 16, HB + 1]], T(13.5));
+    callout(o, '电子雷管导线', 760, 250, 'start', [[X1 + 30, yW]], T(13.5));
+
+    return {h:H, body:o.join('')};
+  }
+
+  /* ---------- 图二：间隔装药 ---------- */
+  function interFigure(p, uid){
+    const X0 = 96, X1 = 892, W = X1 - X0, H = 302;
+    const yT1 = 22, yT2 = 44, yD1 = 58, yD2 = 86;
+    const HY = 116, HH = 80, HB = 196;
+    const bTop = 126, bBot = 186, yCord = 176, yBoard = 190;
+    const s = W / p.L;
+    const n = p.n;
+
+    /* 各装药段起止 */
+    const xs = [];
+    let x = X0;
+    for (let i = 0; i < n; i++){
+      xs.push([x, x + p.ls * s]);
+      x += p.ls * s + (i < n - 1 ? p.gap * s : 0);
+    }
+    const stemX = X0 + (n * p.ls + (n === 1 ? p.gap : (n - 1) * p.gap)) * s;
+
+    const o = [];
+    o.push(`<rect x="${X0}" y="${HY}" width="${W}" height="${HH}" fill="#fff"/>`);
+
+    /* 竹片 */
+    o.push(`<rect x="${X0}" y="${yBoard - 2}" width="${(stemX - X0).toFixed(1)}" height="4" fill="#f7f7f7" stroke="#555" stroke-width="0.7"/>`);
+
+    /* 药卷（网格剖面） */
+    xs.forEach((seg, i) => {
+      const a = seg[0], b = seg[1], w = b - a;
+      o.push(`<rect x="${a.toFixed(1)}" y="${bTop}" width="${w.toFixed(1)}" height="${bBot - bTop}" fill="#fff" stroke="#111" stroke-width="1"/>`);
+      const cols = Math.max(2, Math.round(w / 13)), rows = 5;
+      for (let c = 1; c < cols; c++){
+        const gx = a + w * c / cols;
+        o.push(vln(gx, bTop, bBot, 0.55, '#666'));
+      }
+      for (let r = 1; r < rows; r++){
+        const gy = bTop + (bBot - bTop) * r / rows;
+        o.push(`<line x1="${a.toFixed(1)}" y1="${gy.toFixed(1)}" x2="${b.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="#666" stroke-width="0.55"/>`);
+      }
+    });
+
+    /* 导爆索 */
+    if (p.cord !== false){
+      o.push(`<line x1="${X0 + 6}" y1="${yCord}" x2="${X1}" y2="${yCord}" stroke="#111" stroke-width="3.6"/>`);
+    }
+
+    /* 填塞段 */
+    o.push(`<rect x="${stemX.toFixed(1)}" y="${HY}" width="${(X1 - stemX).toFixed(1)}" height="${HH}" fill="#111"/>`);
+    o.push(`<rect x="${X0}" y="${HY}" width="${W}" height="${HH}" fill="none" stroke="#111" stroke-width="1.5"/>`);
+
+    /* 电子雷管 + 导线 */
+    o.push(`<rect x="${X0 + 6}" y="${yCord - 9}" width="26" height="9" fill="#fff" stroke="#333" stroke-width="0.9"/>`);
+    o.push(`<line x1="${X1}" y1="${yCord}" x2="936" y2="${yCord}" stroke="#111" stroke-width="1.1"/>`);
+    o.push(`<rect x="936" y="${yCord - 14}" width="22" height="28" fill="#fff" stroke="#111" stroke-width="1.1"/>`);
+
+    /* 尺寸线：炮孔长 */
+    o.push(vln(X0, 54, HY - 1), vln(X1, 54, HY - 1));
+    o.push(`<line x1="${X0}" y1="${yD1}" x2="${X1}" y2="${yD1}" stroke="#111" stroke-width="0.9" marker-start="url(#arw)" marker-end="url(#arw)"/>`);
+    o.push(txt(W / 2 + X0, yT1, `炮孔长${(p.Ltxt || f1(p.L))}m`, fitT(`炮孔长${(p.Ltxt || f1(p.L))}m`, T(14.5), W - 20), 'middle'));
+    o.push(txt(W / 2 + X0, yT2, `总装药量${f1(p.qty)}kg`, fitT(`总装药量${f1(p.qty)}kg`, T(13.5), W - 20), 'middle'));
+
+    /* 尺寸线：分段 */
+    o.push(`<line x1="${X0}" y1="${yD2}" x2="${X1}" y2="${yD2}" stroke="#111" stroke-width="0.9" marker-start="url(#arw)" marker-end="url(#arw)"/>`);
+    const bounds = [];
+    xs.forEach(seg => { bounds.push(seg[0]); bounds.push(seg[1]); });
+    bounds.push(stemX); bounds.push(X1);
+    const uniq = bounds.filter((v, i) => i === 0 || Math.abs(v - bounds[i - 1]) > 0.5)
+                       .filter(v => Math.abs(v - X0) > 0.5 && Math.abs(v - X1) > 0.5);
+    uniq.forEach(bx => {
+      o.push(`<line x1="${bx.toFixed(1)}" y1="${yD2 - 4}" x2="${bx.toFixed(1)}" y2="${yD2 + 4}" stroke="#111" stroke-width="1.1"/>`);
+      o.push(vln(bx, yD2 + 4, HY - 1, 0.6, '#777'));
+    });
+
+    const dimS = T(11);
+    xs.forEach((seg) => {
+      const cx = (seg[0] + seg[1]) / 2, w = seg[1] - seg[0];
+      o.push(txt(cx, yD2 - 8, `${f1(p.ls)}m`, fitT(`${f1(p.ls)}m`, dimS, w - 2), 'middle'));
+      const qs = `装药量${f1(p.q)}kg`;
+      o.push(txt(cx, yD2 + 17, qs, fitT(qs, dimS, w + 18), 'middle'));
+    });
+    if (n === 1 && p.gap > 0 && xs.length){
+      const g1 = xs[0][1], g2 = stemX, cx = (g1 + g2) / 2;
+      if (g2 - g1 >= 30){
+        const gs1 = `${f1(p.gap)}m间隔段`;
+        o.push(txt(cx, yD2 + 17, gs1, fitT(gs1, dimS + 0.5, g2 - g1 + 10), 'middle'));
+      }
+    }
+    for (let i = 0; i < n - 1; i++){
+      const g1 = xs[i][1], g2 = xs[i + 1][0], cx = (g1 + g2) / 2;
+      if (g2 - g1 < 42) continue;                 // 间隔太窄时省略文字，避免压字
+      const gs = `${f1(p.gap)}m间隔段`;
+      o.push(txt(cx, yD2 + 17, gs, fitT(gs, dimS + 0.5, g2 - g1 + 10), 'middle'));
+    }
+    const ss = `${f1(p.stem)}m填塞`;
+    o.push(txt((stemX + X1) / 2, yD2 + 17, ss, fitT(ss, dimS + 0.5, X1 - stemX + 24), 'middle'));
+
+    /* 引出标注 */
+    const bx = n > 1 ? (xs[1][0] + xs[1][1]) / 2 : (xs[0][0] + xs[0][1]) / 2;
+    callout(o, '电子雷管', 6, 214, 'start', [[X0 + 14, yCord - 4]], T(13));
+    callout(o, '炮孔', 24, 248, 'start', [[X0 + 6, HB - 2]], T(13));
+    if (p.cord !== false){ callout(o, '导爆索', 372, 214, 'end', [[bx - 8, yCord]], T(13)); }
+    callout(o, '药卷', 372, 242, 'end', [[bx, bBot - 6]], T(13));
+    callout(o, '竹片', 372, 270, 'end', [[bx + 8, yBoard]], T(13));
+    callout(o, '炮泥', 646, 248, 'start', [[stemX + 22, HB + 1]], T(13));
+    callout(o, '电子雷管导线', 756, 248, 'start', [[X1 + 30, yCord]], T(13));
+
+    return {h:H, body:o.join('')};
+  }
+
+  
+  /* ---------- 三段参数 ---------- */
+  function rng(id){
+    const raw = String(($(id) || {}).value || '').trim();
+    const m = raw.match(/(\d+(?:\.\d+)?)\s*[~～\-—]\s*(\d+(?:\.\d+)?)/);
+    if (m){
+      const a = parseFloat(m[1]), b = parseFloat(m[2]);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      return {lo, hi, txt: f1(lo) + '~' + f1(hi)};
+    }
+    const v = parseFloat(raw.replace(/[,\s]/g, ''));
+    return {lo: v, hi: v, txt: ''};
+  }
+  function stemRange(r, Q){
+    if (!isFinite(Q)) return {stem: NaN, stemTxt: ''};
+    const sHi = r.hi - Q, sLo = r.lo - Q;
+    const txt = (r.txt && isFinite(sLo) && isFinite(sHi) && Math.abs(sLo - sHi) > 0.001) ? (f1(sLo) + '~' + f1(sHi)) : '';
+    return {stem: sHi, stemLo: sLo, stemHi: sHi, stemTxt: txt};
+  }
+  function pA(){ const r = rng('a_L'), L = r.hi, Q = num('a_Q'); const st = stemRange(r, Q); return {L, Ltxt: r.txt, stem: st.stem, stemLo: st.stemLo, stemHi: st.stemHi, stemTxt: st.stemTxt, dia: num('dia'), cl: num('cl'), q: Q}; }
+  function pB(){ const r = rng('b_L'), L = r.hi, Q = num('b_Q'); const st = stemRange(r, Q); return {L, Ltxt: r.txt, stem: st.stem, stemLo: st.stemLo, stemHi: st.stemHi, stemTxt: st.stemTxt, dia: num('dia'), cl: num('cl'), q: Q}; }
+  function pC(){
+    const r = rng('p_L'), L = r.hi, n = Math.round(num('p_N')), ls = num('p_Q'), q = num('p_Q'), stem = num('p_S');
+    let gap = 0;
+    if (isFinite(L) && isFinite(ls) && isFinite(stem) && n > 1){ gap = (L - n * ls - stem) / (n - 1); }
+    else if (isFinite(L) && isFinite(ls) && isFinite(stem) && n === 1){ gap = L - ls - stem; }
+    const cord = $('p_cord') ? $('p_cord').checked : true;
+    return {L, Ltxt: r.txt, n, ls, q, stem, gap, qty: (isFinite(q) ? n * q : NaN), cord};
+  }
+  function validateA(p){ return validateCont(p); }
+
+  /* ---------- 组装：三图 + 图题 ---------- */
+  function capA(p){ return `（a）掏槽孔　孔深 ${(p.Ltxt || f1(p.L))} m　单孔药量 ${f1(p.q)} kg（连续装药）`; }
+  function capB(p){ return `（b）辅助孔　孔深 ${(p.Ltxt || f1(p.L))} m　单孔药量 ${f1(p.q)} kg（连续装药）`; }
+  function capC(p){ return `（c）周边孔　孔深 ${(p.Ltxt || f1(p.L))} m　${p.n} 段×${f1(p.q)} kg（间隔 ${f1(p.gap)} m，填塞 ${f1(p.stem)} m${p.cord === false ? '，不带导爆索' : ''}）`; }
+
+  function compose(){
+    const A = pA(), B = pB(), C = pC();
+    const errs = [];
+    const ea = validateCont(A); if (ea) errs.push('（a）掏槽孔：' + ea);
+    const eb = validateCont(B); if (eb) errs.push('（b）辅助孔：' + eb);
+    const ec = validateInter(C); if (ec) errs.push('（c）周边孔：' + ec);
+    if (errs.length) return {err: errs.join('；')};
+
+    const figs = [
+      {uid: 'a', fig: contFigure(A, 'a'), cap: capA(A)},
+      {uid: 'b', fig: contFigure(B, 'b'), cap: capB(B)},
+      {uid: 'c', fig: interFigure(C, 'c'), cap: capC(C)}
+    ];
+    const GAP = 20, CAP = 26;
+    let y = 0;
+    const parts = [];
+    figs.forEach((f, i) => {
+      if (i) y += GAP;
+      parts.push(`<g transform="translate(0 ${y})">${f.fig.body}${txt(500, f.fig.h + 18, f.cap, T(13.5))}</g>`);
+      y += f.fig.h + CAP;
+    });
+    const h = Math.max(1, Math.round(y));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${h}" width="1000" height="${h}" font-family="${fontFamily()}">${DEFS}${parts.join('')}</svg>`;
+    return {svg, h};
+  }
+
+  /* ---------- 面板提示 / 渲染 ---------- */
+  function updateCalc(){
+    const A = pA(), B = pB(), C = pC();
+    $('a_auto').textContent = isFinite(A.stem) && A.stem >= 0 ? `填塞 ${(A.stemTxt || f1(A.stem))} m` : '填塞 —';
+    $('b_auto').textContent = isFinite(B.stem) && B.stem >= 0 ? `填塞 ${(B.stemTxt || f1(B.stem))} m` : '填塞 —';
+    $('p_auto').textContent = isFinite(C.gap) && C.gap > 0 ? `间隔 ${f1(C.gap)} m` : '';
+  }
+  function render(){
+    updateCalc();
+    const res = compose();
+    const cv = $('canvas');
+    if (res.err){ $('err').textContent = res.err; return; }
+    $('err').textContent = '';
+    cv.innerHTML = res.svg;
+    CUR.h = res.h;
+  }
+
+  /* ---------- 导出 ---------- */
+  function outMm(){
+    const v = parseFloat($('outw').value);
+    return Math.min(400, Math.max(40, isFinite(v) ? v : 160));
+  }
+  function currentSVG(mmW){
+    const el = document.querySelector('#canvas svg');
+    if (!el) return null;
+    const node = el.cloneNode(true);
+    if (mmW){
+      node.setAttribute('width', mmW.toFixed(1) + 'mm');
+      node.setAttribute('height', (mmW * CUR.h / 1000).toFixed(1) + 'mm');
+    }
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(node);
+  }
+  function fileName(ext){
+    const A = pA(), B = pB(), C = pC();
+    return `装药结构_三段_掏槽${f1(A.L)}m_辅助${f1(B.L)}m_周边${f1(C.L)}m.${ext}`.replace(/[\\/:*?"<>|]/g, '-');
+  }
+  function saveBlob(blob, name){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  const CRC_TABLE = (() => {
+    const tb = new Uint32Array(256);
+    for (let n = 0; n < 256; n++){
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      tb[n] = c >>> 0;
+    }
+    return tb;
+  })();
+  function crc32(buf){
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function pngWithDpi(src, dpi){
+    const buf = new Uint8Array(src);
+    if (buf.length < 33 || buf[0] !== 0x89 || buf[1] !== 0x50) return buf;
+    const ihdrLen = (buf[8] << 24 | buf[9] << 16 | buf[10] << 8 | buf[11]) >>> 0;
+    const insertAt = 8 + 12 + ihdrLen;
+    const ppu = Math.round(dpi / 0.0254);
+    const chunk = new Uint8Array(4 + 4 + 9 + 4);
+    const dv = new DataView(chunk.buffer);
+    dv.setUint32(0, 9);
+    chunk.set([0x70, 0x48, 0x59, 0x73], 4);
+    dv.setUint32(8, ppu);
+    dv.setUint32(12, ppu);
+    chunk[16] = 1;
+    dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+    const out = new Uint8Array(buf.length + chunk.length);
+    out.set(buf.subarray(0, insertAt), 0);
+    out.set(chunk, insertAt);
+    out.set(buf.subarray(insertAt), insertAt + chunk.length);
+    return out.buffer;
+  }
+
+  /* ---------- 字号 ---------- */
+  function showFS(){ $('fsVal').textContent = Math.round(FS * 100) + '%'; }
+  function setFS(v){
+    FS = Math.min(2.0, Math.max(0.7, Math.round(v * 10) / 10));
+    showFS(); render();
+  }
+
+  /* ---------- 输入 / 默认 ---------- */
+  const FIELDS = ['a_L', 'a_Q', 'b_L', 'b_Q', 'p_L', 'p_N', 'p_Q', 'p_S', 'dia', 'cl', 'outw'];
+  const DEFAULTS3 = {a_L: '2.4', a_Q: '1.8', b_L: '2.15', b_Q: '1.5', p_L: '2.15', p_N: '2', p_Q: '0.3', p_S: '0.5', dia: '32', cl: '0.3', outw: '160'};
+  let tmr = null;
+  document.addEventListener('input', e => {
+    if (!e.target.matches('input')) return;
+    clearTimeout(tmr);
+    saveParams();
+    tmr = setTimeout(() => { render(); }, 260);
+  });
+  document.addEventListener('change', e => {
+    if (!e.target.matches('select, input')) return;
+    saveParams(); render();
+  });
+  $('font').addEventListener('change', () => { FONTKEY = $('font').value === 'yahei' ? 'yahei' : 'simsun'; render(); });
+  $('fsUp').addEventListener('click', () => setFS(FS + 0.1));
+  $('fsDown').addEventListener('click', () => setFS(FS - 0.1));
+  $('reset').addEventListener('click', () => {
+    for (const k in DEFAULTS3) $(k).value = DEFAULTS3[k];
+    if ($('p_cord')) $('p_cord').checked = true;
+    FS = 1; showFS(); FONTKEY = 'simsun'; $('font').value = 'simsun';
+    saveParams(); render();
+  });
+  $('print').addEventListener('click', () => window.print());
+  $('svg').addEventListener('click', () => {
+    const s = currentSVG(outMm());
+    if (!s) return;
+    saveBlob(new Blob([s], {type: 'image/svg+xml;charset=utf-8'}), fileName('svg'));
+  });
+  $('png').addEventListener('click', () => {
+    const s = currentSVG();
+    if (!s) return;
+    const mmW = outMm();
+    const pxW = Math.round(mmW / 25.4 * 300);
+    const pxH = Math.round(pxW * CUR.h / 1000);
+    const url = URL.createObjectURL(new Blob([s], {type: 'image/svg+xml;charset=utf-8'}));
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = pxW; c.height = pxH;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, pxW, pxH);
+      ctx.drawImage(img, 0, 0, pxW, pxH);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => { b.arrayBuffer().then(ab => saveBlob(new Blob([pngWithDpi(ab, 300)], {type: 'image/png'}), fileName('png'))); }, 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert('PNG 导出失败，可改用「打印 / 存 PDF」。'); };
+    img.src = url;
+  });
+
+  function saveParams(){
+    const o = {font: FONTKEY, p_cord: ($('p_cord') && $('p_cord').checked) ? '1' : '0'};
+    FIELDS.forEach(id => o[id] = $(id).value);
+    try { localStorage.setItem('zhuangyao_three_params', JSON.stringify(o)); } catch (e) {}
+  }
+  function loadParams(){
+    try {
+      const raw = localStorage.getItem('zhuangyao_three_params');
+      const o = JSON.parse(raw);
+      FIELDS.forEach(id => { if (typeof o[id] === 'string') $(id).value = o[id]; });
+      if (o.p_cord !== undefined && $('p_cord')) $('p_cord').checked = (o.p_cord === '1');
+      if (o.font === 'yahei') { FONTKEY = 'yahei'; $('font').value = 'yahei'; }
+    } catch (e) {}
+  }
+
+  loadParams();
+  showFS();
+  render();
+})();
+</script>
+</body>
+</html>
