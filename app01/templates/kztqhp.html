@@ -73,7 +73,7 @@
             var hit = [], miss = [], dup = [], seen = {};
             for (var i = 0; i < inp.files.length; i++) {
               var name = inp.files[i].name;
-              var m = name.match(/(?:图|fig)[\s_\-]*([1-5一二三四五])/i);
+              var m = name.match(/(?:图片|图|fig|image)[\s_\-]*([1-5一二三四五])(?![\d])/i);
               if (!m) { miss.push(name); continue; }
               var n = CN[m[1]] || m[1];
               if (seen[n]) { dup.push('图' + n); continue; }

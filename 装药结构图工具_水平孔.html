@@ -80,8 +80,8 @@
 
     <div class="pane" id="pane-cont">
       <div class="sect">图一 · 连续装药</div>
-      <div class="field"><label>炮孔长 (m)</label><input id="c_L" type="text" inputmode="decimal" value="4"></div>
-      <div class="field"><label>填塞长度 (m)</label><input id="c_stem" type="text" inputmode="decimal" value="1.7"></div>
+      <div class="field"><label>炮孔长 (m)</label><input id="c_L" type="text" inputmode="decimal" value="4" placeholder="4 或 2~4（范围）"></div>
+      <div class="field"><label>装药量 (kg)</label><input id="c_q" type="text" inputmode="decimal" value="2.3" placeholder="2.3 或 2~2.5（范围）"></div>
       <div class="field"><label>药卷直径 (mm)</label><input id="c_dia" type="text" inputmode="decimal" value="32"></div>
       <div class="field"><label>单节药卷长 (m)</label><input id="c_cl" type="text" inputmode="decimal" value="0.3"></div>
       <div class="calc" id="c_calc"></div>
@@ -144,7 +144,7 @@
   let TAB = "cont";
 
   const DEFAULTS = {
-    c_L:"4", c_stem:"1.7", c_dia:"32", c_cl:"0.3",
+    c_L:"4", c_q:"2.3", c_dia:"32", c_cl:"0.3",
     i_L:"3.5", i_n:"3", i_ls:"0.3", i_q:"0.3", i_stem:"0.5",
     outw:"160"
   };
@@ -187,14 +187,28 @@
 
   /* ---------- 参数读取与校验 ---------- */
   const num = id => { const v = parseFloat(String($(id).value).replace(/[,\s]/g, '')); return isFinite(v) ? v : NaN; };
+  function parseSpec(raw) {
+    const s = String(raw == null ? '' : raw).trim().replace(/\s+/g, '').replace(/[mM米]+$/, '');
+    const parts = s.split(/[~～\-–—至到]/).map(t => parseFloat(t)).filter(t => isFinite(t));
+    if (!parts.length) return { min: NaN, max: NaN, range: false, bad: true };
+    const a = Math.min.apply(null, parts), b = Math.max.apply(null, parts);
+    return { min: a, max: b, range: parts.length > 1 && a !== b, bad: false };
+  }
+  const specTxt = sp => sp.range ? f1(sp.min) + '~' + f1(sp.max) : f1(sp.min);
 
   function readCont(){
-    return { L:num('c_L'), stem:num('c_stem'), dia:num('c_dia'), cl:num('c_cl') };
+    const sp = parseSpec($('c_L').value);
+    const q = parseSpec($('c_q').value);
+    return { sp, q, L:sp.min, Lmax:sp.max, range:sp.range, bad:sp.bad,
+             qty:q.min, qMax:q.max, qRange:q.range, qBad:q.bad,
+             dia:num('c_dia'), cl:num('c_cl') };
   }
   function validateCont(p){
-    if (!isFinite(p.L) || p.L <= 0) return "炮孔长要填大于 0 的数字";
-    if (!isFinite(p.stem) || p.stem < 0) return "填塞长度不能为负";
-    if (p.stem >= p.L) return "填塞长度必须小于炮孔长";
+    if (p.bad || !isFinite(p.L) || !isFinite(p.Lmax) || p.L <= 0) return "炮孔长要填大于 0 的数字（范围写成 2~4）";
+    if (p.range && p.Lmax < p.L) return "范围要写小~大，如 2~4";
+    if (p.qBad || !isFinite(p.qty) || p.qty <= 0) return "装药量要填大于 0 的数字";
+    if (p.qMax >= p.L)
+      return "装药量最大值（" + f1(p.qMax) + " kg）必须小于孔深最小值（" + f1(p.L) + " m）";
     if (!isFinite(p.dia) || p.dia < 20 || p.dia > 300) return "药卷直径请填 20~300 mm";
     if (!isFinite(p.cl) || p.cl <= 0 || p.cl > 1) return "单节药卷长请填 0~1 m";
     return "";
@@ -219,12 +233,17 @@
 
   /* ---------- 图一：连续装药 ---------- */
   function contFigure(p, uid){
-    const X0 = 96, X1 = 892, W = X1 - X0, H = 282;
+    const X0 = 96, WMAX = 796, H = 282;
+    const Ldraw = (p.range && isFinite(p.Lmax)) ? p.Lmax : p.L;         // 图按最大孔深画
+    const qDraw = (p.qRange && isFinite(p.qMax)) ? p.qMax : p.qty;      // 装药量按上限画（1 kg = 1 m）
+    const s = WMAX / Ldraw;
+    const X1 = X0 + WMAX;
+    const W = WMAX;
     const yD1 = 44, yD2 = 98, yCart = 126;
     const HY = 146, HH = 64, HB = 210;
     const yW = HB - 13;
-    const charge = p.L - p.stem;
-    const s = W / p.L;
+    const charge = qDraw;                                               // 装药长度(m) = 装药量(kg)
+    const stem = Ldraw - charge;                                        // 填塞自动
     const stemX = X0 + charge * s;
     const n = Math.max(1, Math.round(charge / p.cl));
     const o = [];
@@ -251,16 +270,20 @@
     o.push(`<rect x="${stemX.toFixed(1)}" y="${HY}" width="${(X1 - stemX).toFixed(1)}" height="${HH}" fill="#111"/>`);
     o.push(`<rect x="${X0}" y="${HY}" width="${W}" height="${HH}" fill="none" stroke="#111" stroke-width="1.5"/>`);
 
-    /* 电子雷管 + 导线 */
+    /* 电子雷管 + 导线（导线长度统一 44px，盒随孔底走） */
     o.push(`<rect x="${X0 + 7}" y="${yW - 9}" width="26" height="9" fill="#fff" stroke="#333" stroke-width="0.9"/>`);
-    o.push(`<line x1="${X0 + 33}" y1="${yW}" x2="936" y2="${yW}" stroke="#111" stroke-width="1.1"/>`);
-    o.push(`<rect x="936" y="${yW - 14}" width="22" height="28" fill="#fff" stroke="#111" stroke-width="1.1"/>`);
+    o.push(`<line x1="${X0 + 33}" y1="${yW}" x2="${(X1 + 44).toFixed(1)}" y2="${yW}" stroke="#111" stroke-width="1.1"/>`);
+    o.push(`<rect x="${(X1 + 44).toFixed(1)}" y="${yW - 14}" width="22" height="28" fill="#fff" stroke="#111" stroke-width="1.1"/>`);
 
     /* 尺寸线 */
     o.push(vln(X0, 40, HY - 2), vln(X1, 40, HY - 2), vln(stemX, 94, HY - 2));
-    dimH(o, X0, X1, yD1, `炮孔长${f1(p.L)}m`, T(14.5), true);
-    dimH(o, X0, stemX, yD2, `装药长度${f1(charge)}m`, T(13.5), true, false);
-    dimH(o, stemX, X1, yD2, `填塞段${f1(p.stem)}m`, T(13.5), true, false);
+    dimH(o, X0, X1, yD1, `炮孔长${specTxt(p.sp)}m`, T(14.5), true);
+    const chTxt = p.qRange ? `${f1(p.qty)}~${f1(p.qMax)}` : f1(p.qty);
+    dimH(o, X0, stemX, yD2, `装药长度${chTxt}m`, T(13.5), true, false);
+    const sLo = Math.max(0, p.L - p.qMax);                      // 最短填塞：最小孔深 − 最大装药
+    const sHi = Math.max(0, (p.range ? p.Lmax : p.L) - p.qty);  // 最长填塞：最大孔深 − 最小装药
+    const stTxt = (p.range || p.qRange) ? `${f1(sLo)}~${f1(sHi)}` : f1(sLo);
+    dimH(o, stemX, X1, yD2, `填塞段${stTxt}m`, T(13.5), true, false);
 
     const ct = `${n}节Φ${f1(p.dia)}药卷`;
     o.push(txt((X0 + stemX) / 2, yCart, ct, fitT(ct, T(13), stemX - X0 - 14), 'middle'));
@@ -269,7 +292,7 @@
     callout(o, '电子雷管', 8, 250, 'start', [[X0 + 12, yW - 4]], T(13.5));
     const stx = Math.min(700, stemX + 26);
     callout(o, '炮泥', stx, 250, 'start', [[stemX + 16, HB + 1]], T(13.5));
-    callout(o, '电子雷管导线', 760, 250, 'start', [[X1 + 30, yW]], T(13.5));
+    callout(o, '电子雷管导线', Math.min(760, X1 + 34), 250, 'start', [[X1 + 30, yW]], T(13.5));
 
     return {h:H, body:o.join('')};
   }
@@ -404,13 +427,28 @@
   /* ---------- 面板计算说明 ---------- */
   function updateCalc(){
     const c = readCont();
-    if (isFinite(c.L) && isFinite(c.stem) && c.L > 0 && c.stem >= 0 && c.stem < c.L){
-      const ch = c.L - c.stem;
-      let s = `装药长度（自动）：<b>${f1(ch)} m</b> = ${f1(c.L)} − ${f1(c.stem)}`;
-      if (isFinite(c.cl) && c.cl > 0){
-        const n = Math.max(1, Math.round(ch / c.cl));
+    if (isFinite(c.L) && isFinite(c.qty) && isFinite(c.qMax) && c.L > 0 && c.qty > 0 && c.qMax < c.L){
+      let s = '';
+      if (c.range && isFinite(c.Lmax) && c.Lmax >= c.L){
+        s += `炮孔长范围 <b>${f1(c.L)}~${f1(c.Lmax)} m</b>，图按最长 ${f1(c.Lmax)} m 绘制、尺寸文字标范围<br>`;
+      }
+      if (c.qRange && isFinite(c.qMax)){
+        s += `装药量范围 <b>${f1(c.qty)}~${f1(c.qMax)} kg</b>，图按上限 ${f1(c.qMax)} kg 绘制<br>`;
+      }
+      const sLo = Math.max(0, c.L - c.qMax);
+      const sHi = Math.max(0, (isFinite(c.Lmax) ? c.Lmax : c.L) - c.qty);
+      if (c.qRange){
+        s += `装药长度（自动，1 kg = 1 m）：<b>${f1(c.qty)}~${f1(c.qMax)} m</b><br>`;
+        s += `填塞长度（自动）：<b>${f1(sLo)}~${f1(sHi)} m</b> = 孔深 − 装药长`;
+      } else {
+        s += `装药长度（自动，1 kg = 1 m）：<b>${f1(c.qty)} m</b>（装药量 ${f1(c.qty)} kg）`;
+        if (c.range) s += `<br>填塞长度（自动）：<b>${f1(sLo)}~${f1(sHi)} m</b> = 孔深 − 装药长`;
+        else s += `<br>填塞长度（自动）：<b>${f1(sLo)} m</b> = ${f1(c.L)} − ${f1(c.qty)}`;
+      }
+      if (!c.range && !c.qRange && sLo >= 0 && isFinite(c.cl) && c.cl > 0){
+        const n = Math.max(1, Math.round(c.qty / c.cl));
         s += `<br>药卷：<b>${n} 节</b> Φ${f1(c.dia)} × ${f1(c.cl)} m ≈ ${f1(n * c.cl)} m`;
-        if (Math.abs(n * c.cl - ch) > 0.05) s += `<br><span class="dim">（节数取整标注，实际装药长度 ${f1(ch)} m）</span>`;
+        if (Math.abs(n * c.cl - c.qty) > 0.05) s += `<br><span class="dim">（节数取整标注，实际装药长度 ${f1(c.qty)} m）</span>`;
       }
       $('c_calc').innerHTML = s;
     } else {
@@ -500,7 +538,8 @@
     let nm;
     if (TAB === 'cont'){
       const c = readCont();
-      nm = `装药结构_连续装药_孔深${f1(c.L)}m_填塞${f1(c.stem)}m.${ext}`;
+      const sp = specTxt(c.sp);
+      nm = `装药结构_连续装药_孔深${sp}m_装药${specTxt(c.q)}kg.${ext}`;
     } else if (TAB === 'inter'){
       const p = readInter();
       nm = `装药结构_间隔装药_孔深${f1(p.L)}m_${p.n}段.${ext}`;
@@ -579,7 +618,7 @@
   });
 
   /* ---------- 输入 / 恢复默认 ---------- */
-  const FIELDS = ['c_L','c_stem','c_dia','c_cl','i_L','i_n','i_ls','i_q','i_stem','outw'];
+  const FIELDS = ['c_L','c_q','c_dia','c_cl','i_L','i_n','i_ls','i_q','i_stem','outw'];
   FIELDS.forEach(id => {
     $(id).addEventListener('input', () => { saveParams(); render(); });
     $(id).addEventListener('change', () => { saveParams(); render(); });

@@ -452,7 +452,7 @@ def design_upload(request):
         _batch_map = {}
         for _bf in request.FILES.getlist('file_figs'):
             _nm = _bf.name or ''
-            _bm = _re.search(r'(?:图|fig)[\s_\-]*([1-5一二三四五])', _nm, _re.IGNORECASE)
+            _bm = _re.search(r'(?:图片|图|fig|image)[\s_\-]*([1-5一二三四五])(?![\d])', _nm, _re.IGNORECASE)
             if not _bm:
                 print('=== 设计批量 批量导图 认不出图位:', _nm, flush=True)
                 continue
