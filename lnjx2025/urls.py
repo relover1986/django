@@ -9,7 +9,7 @@ from django.shortcuts import redirect
 from django.urls import re_path
 from django.views.static import serve
 from schema_graph.views import Schema
-from lnjx2025.urls_tail import architecture_diagram_view, kanban_view, mine_safety_checklist_view, zhuangyao_structure_view, tufang3d_view, zhuangyao_horizontal_view, drill_layout_view, zhuangyao_three_view
+from lnjx2025.urls_tail import architecture_diagram_view, kanban_view, mine_safety_checklist_view, zhuangyao_structure_view, tufang3d_view, zhuangyao_horizontal_view, drill_layout_view, zhuangyao_three_view, kongju_view, tunnel3d_view
 import os
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,6 +86,8 @@ urlpatterns = [
     path('zhuangyao-horizontal/', zhuangyao_horizontal_view),
     path('zhuangyao-three/', zhuangyao_three_view),
     path('drill-layout/', drill_layout_view),
+    path('kongju/', kongju_view),
+    path('tunnel-3d/', tunnel3d_view),
     path('schema/', Schema.as_view()),
 ]
 

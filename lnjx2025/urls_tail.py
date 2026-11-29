@@ -39,3 +39,12 @@ def zhuangyao_three_view(request):
     return FileResponse(open(path, "rb"), content_type="text/html")
 
 
+# 孔距排距计算
+def kongju_view(request):
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "孔距排距计算.html")
+    return FileResponse(open(path, "rb"), content_type="text/html")
+
+# 隧道开挖立体图（靖宇1#施工支洞，v18）
+def tunnel3d_view(request):
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "隧道开挖立体图.html")
+    return FileResponse(open(path, "rb"), content_type="text/html")

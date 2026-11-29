@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隧道开挖立体图 v20（靖宇1#施工支洞·岩石+腔体）</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#12151c;color:#e8e8e8;font-family:"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+  #title{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:12;font-size:20px;font-weight:bold;color:#fff;text-shadow:0 0 12px rgba(126,224,138,.5);letter-spacing:3px;pointer-events:none;white-space:nowrap}
+  #info{position:absolute;top:52px;left:12px;z-index:10;background:rgba(0,0,0,.65);padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.85;pointer-events:none;max-width:440px}
+  #info b{color:#7ee08a}.red{color:#ff7b7b}.yel{color:#ffd166}.wht{color:#e8e8e8}.grn{color:#7ee08a}.brn{color:#c99a68}
+  #ctl{position:absolute;top:52px;right:12px;z-index:10;background:rgba(0,0,0,.72);padding:12px 16px;border-radius:10px;font-size:13px;line-height:2.3;min-width:270px}
+  #ctl label{display:block;white-space:nowrap}
+  #ctl input[type=number]{width:80px;vertical-align:middle;background:#1d2230;color:#fff;border:1px solid #3a4150;border-radius:6px;padding:3px 6px;font-size:13px}
+  .btnrow{position:absolute;bottom:14px;left:14px;z-index:10;display:flex;gap:8px}
+  .btnrow button{background:rgba(30,36,52,.85);color:#e8e8e8;border:1px solid #3a4150;border-radius:8px;padding:7px 16px;font-size:13px;cursor:pointer;transition:background .15s}
+  .btnrow button:hover{background:#2a3350}
+  #axis{position:absolute;bottom:14px;right:14px;pointer-events:none;z-index:10;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:8px;font-size:13px;letter-spacing:2px}
+  #axis span{font-weight:bold}
+  .ax{color:#ff5b5b}.ay{color:#7ee08a}.az{color:#5ba8ff}
+  #hint{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(0,0,0,.5);padding:6px 14px;border-radius:20px;font-size:12px;color:#bbb;pointer-events:none}
+  canvas{display:block}
+</style>
+<style>#ctl input[type=number]{width:52px} .vol{color:#ff8a8a;margin-left:4px}</style>
+</head>
+<body>
+<div id="title">🏗 靖宇1#施工支洞</div>
+<div id="info">
+  <b>隧道开挖立体图 v20</b>（三部分三色 · 左窄右宽）<br>
+  <span class="grn">■</span> 上部凹槽（全宽）掌子面 <b id="upEnd">016.6</b><br>
+  <span class="yel">■</span> 下部窄幅（220cm 宽）掌子面 <b id="lEnd">015.5</b><br>
+  <span style="color:#5ba8ff">■</span> 下部宽幅（650cm 宽）掌子面 <b id="rEnd">017.5</b><br>
+  三部分均为岩石：开挖米数越大 → 该部分岩石越短（剩余 = 全长 − 开挖）<br>
+  <span style="color:#ff6b6b">■</span> 红色半透明 = 本次孔深要爆掉的部分（体积见右侧输入区）<br>
+  <span class="az" style="color:#5ba8ff">Z 纵向 = 桩号：米数增大 → 实体远离屏幕</span>
+</div>
+<div id="ctl">
+  <label>上部凹槽 掌子面桩号 <input type="number" id="rUp" min="15" max="400" step="0.1" value="16.6" style="width:62px">（已挖 <span id="zUp"></span> m） 孔深 <input type="number" id="hUp" min="0" max="10" step="0.1" value="1.5"> m <b class="vol" id="vUp"></b></label>
+  <label>窄幅(220) 掌子面桩号 <input type="number" id="rL" min="15" max="400" step="0.1" value="15.5" style="width:62px">（已挖 <span id="zL"></span> m） 孔深 <input type="number" id="hL" min="0" max="10" step="0.1" value="1.5"> m <b class="vol" id="vL"></b></label>
+  <label>宽幅(650) 掌子面桩号 <input type="number" id="rR" min="15" max="400" step="0.1" value="17.5" style="width:62px">（已挖 <span id="zR"></span> m） 孔深 <input type="number" id="hR" min="0" max="10" step="0.1" value="1.5"> m <b class="vol" id="vR"></b></label>
+  <label>岩石全长 <input type="number" id="rRock" min="1" max="300" step="1" value="100"> m（→ <span id="zRock">115</span>）</label>
+  <label>炸药单耗 q <input type="number" id="qK" min="0" max="10" step="0.05" value="1.0"> kg/m³</label>
+  <div id="volSum" style="margin-top:6px;font-size:15px;color:#fff"></div>
+</div>
+<div id="axis">X <span class="ax">→ 横向</span> ｜ Y <span class="ay">→ 竖向(高)</span> ｜ Z <span class="az">→ 纵向(桩号)</span></div>
+<div class="btnrow">
+  <button onclick="topView()">🔽 俯视图</button>
+  <button onclick="resetView()">🔄 复位</button>
+</div>
+<div id="hint">🖱 左键旋转 · 滚轮缩放 · 右键平移 ｜ 输入框：掌子面桩号 · 孔深 · 单耗</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ===== 尺寸 =====
+const W = 8.70, HALF = W/2, R = 4.35, WALL = 2.20, TOP = WALL + R;
+// 左右布局：015 窄幅(220) 在左 x=-4.35~-2.15；017.5 宽幅(650) 在右 x=-2.15~4.35
+const BOUND = HALF - 2.20;   // x = 2.15（分界）：窄幅在 +x，屏幕左侧
+const D = 0.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x12151c);
+const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 800);
+camera.position.set(14, 8, -30);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(devicePixelRatio);
+document.body.appendChild(renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 3.0, 16); controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, .6));
+const dl = new THREE.DirectionalLight(0xffffff, .9); dl.position.set(10,14,8); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffeedd, .25); dl2.position.set(-8,4,-6); scene.add(dl2);
+const GROUP = new THREE.Group();
+scene.add(GROUP);
+
+function archPts(){
+  const pts=[]; const N=48;
+  for(let i=0;i<=N;i++){ const a=Math.PI-Math.PI*i/N; pts.push(new THREE.Vector2(Math.cos(a)*R, WALL+Math.sin(a)*R)); }
+  return pts;
+}
+function upperShape(){
+  const s=new THREE.Shape(); s.moveTo(-HALF,WALL);
+  archPts().forEach(p=>s.lineTo(p.x,p.y)); s.lineTo(HALF,WALL); s.lineTo(-HALF,WALL); return s;
+}
+function rectShape(x0,x1){ const s=new THREE.Shape(); s.moveTo(x0,0); s.lineTo(x1,0); s.lineTo(x1,WALL); s.lineTo(x0,WALL); return s; }
+
+const upShapeF = upperShape();
+let mUp,eUp,fUp,fUpE, mL,eL,fL,fLE, mR,eR,fR,fRE, bUp,bUpE,bL,bLE,bR,bRE;
+function shapeArea(sh){ return Math.abs(THREE.ShapeUtils.area(sh.getPoints(64))); }
+const A_UP=shapeArea(upperShape()), A_L=(HALF-BOUND)*WALL, A_R=(BOUND+HALF)*WALL;
+function blastSeg(shape,z0,h){ const g=new THREE.ExtrudeGeometry(shape,{depth:Math.max(0.01,h),bevelEnabled:false}); g.translate(0,0,z0);
+  const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xff4d4d,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0xff8a8a})); GROUP.add(m); GROUP.add(e); return [m,e]; }
+
+function rebuild(){
+  const Lup=Math.max(0,parseFloat(rUp.value)-15), Ll=Math.max(0,parseFloat(rL.value)-15), Lr=Math.max(0,parseFloat(rR.value)-15), Lrock=parseFloat(rRock.value);
+  const Hup=Math.max(0,parseFloat(hUp.value)||0), Hl=Math.max(0,parseFloat(hL.value)||0), Hr=Math.max(0,parseFloat(hR.value)||0);
+  if (isNaN(Lup)||isNaN(Ll)||isNaN(Lr)||isNaN(Lrock)||Lrock<0.1) return;
+  zUp.textContent=Lup.toFixed(1);
+  zL.textContent=Ll.toFixed(1);
+  zR.textContent=Lr.toFixed(1);
+  zRock.textContent=(15+Lrock).toFixed(0);
+  upEnd.textContent=(15+Lup).toFixed(1); lEnd.textContent=(15+Ll).toFixed(1); rEnd.textContent=(15+Lr).toFixed(1);
+
+  [mUp,eUp,fUp,fUpE,mL,eL,fL,fLE,mR,eR,fR,fRE,bUp,bUpE,bL,bLE,bR,bRE].forEach(o=>{ if(o){ GROUP.remove(o); o.geometry&&o.geometry.dispose(); } });
+
+  // ===== 上部凹槽（绿边，全宽，0→Lup）=====
+  const gU=new THREE.ExtrudeGeometry(upShapeF,{depth:Math.max(0.05,Lrock-Lup-Hup),bevelEnabled:false}); gU.translate(0,0,Lup+Hup);
+  mUp=new THREE.Mesh(gU,new THREE.MeshPhongMaterial({color:0x3fbf5a,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mUp);
+  eUp=new THREE.LineSegments(new THREE.EdgesGeometry(gU),new THREE.LineBasicMaterial({color:0x7ee08a,transparent:true,opacity:.7})); GROUP.add(eUp);
+  const fU=new THREE.ShapeGeometry(upperShape()); fU.translate(0,0,Lup);
+  fUp=new THREE.Mesh(fU,new THREE.MeshPhongMaterial({color:0x7ee08a,side:THREE.DoubleSide})); GROUP.add(fUp);
+  fUpE=new THREE.LineSegments(new THREE.EdgesGeometry(fU),new THREE.LineBasicMaterial({color:0x7ee08a})); GROUP.add(fUpE);
+
+  // ===== 下部 015 幅（黄边，220cm 窄，x=2.15~4.35，屏幕左侧，0→Ll）=====
+  const gL=new THREE.ExtrudeGeometry(rectShape(BOUND,HALF),{depth:Math.max(0.05,Lrock-Ll-Hl),bevelEnabled:false}); gL.translate(0,0,Ll+Hl);
+  mL=new THREE.Mesh(gL,new THREE.MeshPhongMaterial({color:0xe0a91a,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mL);
+  eL=new THREE.LineSegments(new THREE.EdgesGeometry(gL),new THREE.LineBasicMaterial({color:0xffd166,transparent:true,opacity:.8})); GROUP.add(eL);
+  const fLg=new THREE.ShapeGeometry(rectShape(BOUND,HALF)); fLg.translate(0,0,Ll);
+  fL=new THREE.Mesh(fLg,new THREE.MeshPhongMaterial({color:0xffd166,side:THREE.DoubleSide})); GROUP.add(fL);
+  fLE=new THREE.LineSegments(new THREE.EdgesGeometry(fLg),new THREE.LineBasicMaterial({color:0xffd166})); GROUP.add(fLE);
+
+  // ===== 下部 017.5 幅（白边，650cm 宽，x=-4.35~2.15，屏幕右侧，0→Lr）=====
+  const gR=new THREE.ExtrudeGeometry(rectShape(-HALF,BOUND),{depth:Math.max(0.05,Lrock-Lr-Hr),bevelEnabled:false}); gR.translate(0,0,Lr+Hr);
+  mR=new THREE.Mesh(gR,new THREE.MeshPhongMaterial({color:0x2f7fd8,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mR);
+  eR=new THREE.LineSegments(new THREE.EdgesGeometry(gR),new THREE.LineBasicMaterial({color:0x9fd0ff,transparent:true,opacity:.8})); GROUP.add(eR);
+  const fRg=new THREE.ShapeGeometry(rectShape(-HALF,BOUND)); fRg.translate(0,0,Lr);
+  fR=new THREE.Mesh(fRg,new THREE.MeshPhongMaterial({color:0x5ba8ff,side:THREE.DoubleSide})); GROUP.add(fR);
+  fRE=new THREE.LineSegments(new THREE.EdgesGeometry(fRg),new THREE.LineBasicMaterial({color:0x9fd0ff})); GROUP.add(fRE);
+
+  // ===== 本次爆破段（红色半透明）=====
+  [bUp,bUpE]=blastSeg(upShapeF,Lup,Hup);
+  [bL,bLE]=blastSeg(rectShape(BOUND,HALF),Ll,Hl);
+  [bR,bRE]=blastSeg(rectShape(-HALF,BOUND),Lr,Hr);
+  const VU=A_UP*Hup, VL=A_L*Hl, VR=A_R*Hr, q=Math.max(0,parseFloat(qK.value)||0);
+  vUp.textContent='= '+A_UP.toFixed(2)+'㎡×'+Hup.toFixed(1)+' = '+VU.toFixed(2)+' m³ → 炸药 '+(VU*q).toFixed(1)+' kg';
+  vL.textContent ='= '+A_L.toFixed(2)+'㎡×'+Hl.toFixed(1)+' = '+VL.toFixed(2)+' m³ → 炸药 '+(VL*q).toFixed(1)+' kg';
+  vR.textContent ='= '+A_R.toFixed(2)+'㎡×'+Hr.toFixed(1)+' = '+VR.toFixed(2)+' m³ → 炸药 '+(VR*q).toFixed(1)+' kg';
+  volSum.innerHTML='本次爆破合计：<b style="color:#ff8a8a">'+(VU+VL+VR).toFixed(2)+' m³</b> ｜ 炸药合计：<b style="color:#ffd166">'+((VU+VL+VR)*q).toFixed(1)+' kg</b>（q='+q.toFixed(2)+'）';
+  labels();
+}
+
+const labelSprites=[];
+function mkLabel(text,x,y,z,color,scale){
+  const c=document.createElement('canvas'); c.width=640; c.height=140;
+  const g=c.getContext('2d'); g.font='bold 52px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign='center'; g.textBaseline='middle';
+  g.strokeStyle='rgba(0,0,0,.9)'; g.lineWidth=10; g.strokeText(text,320,70);
+  g.fillStyle=color||'#fff'; g.fillText(text,320,70);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));
+  sp.position.set(x,y,z); sp.scale.set(scale,scale*0.22,1); GROUP.add(sp);
+  return sp;
+}
+function labels(){
+  labelSprites.forEach(l=>GROUP.remove(l)); labelSprites.length=0;
+  const Ll=Math.max(0,parseFloat(rL.value)-15), Lr=Math.max(0,parseFloat(rR.value)-15), Lup=Math.max(0,parseFloat(rUp.value)-15), Lrock=parseFloat(rRock.value);
+  labelSprites.push(mkLabel('掌子面 '+(15+Ll).toFixed(1), (BOUND+HALF)/2, 1.1, Ll+0.6, '#ffd166', 3.6));
+  labelSprites.push(mkLabel('掌子面 '+(15+Lr).toFixed(1), (-HALF+BOUND)/2, 1.1, Lr+0.6, '#5ba8ff', 3.6));
+  labelSprites.push(mkLabel('掌子面 '+(15+Lup).toFixed(1), 0, WALL+R*0.45, Lup-0.2, '#7ee08a', 4.2));
+  labelSprites.push(mkLabel('220 分界', BOUND-0.7, WALL+0.6, Math.max(Ll,Lr)/2, '#ffffff', 2.8));
+}
+
+const rUp=document.getElementById('rUp'), rL=document.getElementById('rL'), rR=document.getElementById('rR'), rRock=document.getElementById('rRock');
+const zUp=document.getElementById('zUp'), zL=document.getElementById('zL'), zR=document.getElementById('zR'), zRock=document.getElementById('zRock');
+const upEnd=document.getElementById('upEnd'), lEnd=document.getElementById('lEnd'), rEnd=document.getElementById('rEnd');
+const hUp=document.getElementById('hUp'), hL=document.getElementById('hL'), hR=document.getElementById('hR');
+const vUp=document.getElementById('vUp'), vL=document.getElementById('vL'), vR=document.getElementById('vR'), volSum=document.getElementById('volSum');
+const qK=document.getElementById('qK');
+[rUp,rL,rR,rRock,hUp,hL,hR,qK].forEach(r=>r.addEventListener('input',rebuild));
+
+const HOME_POS = new THREE.Vector3(14, 8, -30), HOME_TARGET = new THREE.Vector3(0, 3.0, 16);
+function setView(pos, target, up){ camera.position.copy(pos); controls.target.copy(target); if (up) camera.up.copy(up); controls.update(); }
+function topView(){
+  const zc = (parseFloat(rRock.value)||100)/2;
+  camera.up.set(0,0,1);                  // 屏幕上方 = +Z（桩号远侧），窄幅在左
+  camera.position.set(0, 46, zc); controls.target.set(0, 0, zc); controls.update();
+}
+function resetView(){ camera.up.set(0,1,0); setView(HOME_POS, HOME_TARGET); }
+
+const grid=new THREE.GridHelper(100, 50, 0x3a3f4a, 0x232833); grid.position.y=-3.6; scene.add(grid);
+rebuild();
+(function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); })();
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+</script>
+</body>
+</html>

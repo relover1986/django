@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>孔距排距计算</title>
+<style>
+  :root{--ink:#111;--muted:#666;--bg:#f5f6f7;--accent:#1f4e79;--green:#0b6b3a;--line:#dde3ea}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;
+       background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+  .wrap{display:flex;gap:16px;padding:16px;align-items:flex-start;max-width:1180px;margin:0 auto}
+  .panel{width:300px;flex:0 0 300px;background:#fff;border-radius:12px;padding:16px;
+         box-shadow:0 1px 8px rgba(0,0,0,.08)}
+  .panel h1{font-size:16px;margin:0 0 6px}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.6;margin-bottom:10px}
+  .field{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;font-size:13px}
+  .field label{color:#333;white-space:nowrap}
+  .field input[type=text],.field input[type=number]{width:132px;padding:6px 8px;border:1px solid #cfd6df;
+       border-radius:7px;font-size:12.5px;font-family:inherit;text-align:right;background:#fff;color:var(--ink)}
+  .formula{font-size:11.5px;color:#234;background:#f0f4f9;border:1px solid var(--line);border-radius:8px;
+       padding:8px 10px;line-height:1.75;margin:10px 0}
+  .formula b{color:var(--accent)}
+  .row2{display:flex;gap:8px;margin-top:10px}
+  button{flex:1;padding:9px;border:0;border-radius:9px;background:var(--accent);color:#fff;
+         font-size:13px;cursor:pointer;font-family:inherit}
+  button.ghost{background:#eef1f5;color:#234}
+  button.mini{border:1px solid var(--line);background:#fff;color:#234;border-radius:8px;padding:6px 10px;font-size:12.5px}
+  button.del{flex:none;width:26px;padding:4px 0;border-radius:7px;background:#fdecec;color:#c0392b;font-size:13px}
+  button:active{transform:translateY(1px)}
+  .err{display:none;color:#c00;font-size:12.5px;margin-top:10px;line-height:1.6}
+  .stage{flex:1 1 auto;min-width:0;background:#fff;border-radius:12px;
+         box-shadow:0 1px 8px rgba(0,0,0,.08);padding:16px}
+  .stage h2{font-size:14px;margin:0 0 4px;color:#234;display:flex;justify-content:space-between;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center}
+  th{background:#f4f6f9;color:#234;font-weight:600;white-space:nowrap}
+  td input[type=number]{width:76px;padding:5px 6px;border:1px solid #cfd6df;border-radius:7px;
+       font-size:12.5px;font-family:inherit;text-align:right}
+  td.res{font-weight:600;color:var(--green)}
+  td .unit{color:var(--muted);font-weight:400;font-size:11px;margin-left:2px}
+  .tot{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .tot b{color:var(--green)}
+  @media (max-width:900px){.wrap{flex-direction:column;padding:10px}.panel{width:100%;flex:auto}}
+  @media print{
+    @page{size:A4 portrait;margin:10mm}
+    body{background:#fff}
+    .panel{display:none}
+    .wrap{padding:0;display:block;max-width:none}
+    .stage{box-shadow:none;border-radius:0;padding:0}
+    button{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <h1>孔距排距计算</h1>
+    <div class="hint">按单耗反算正方形布孔边长（孔距＝排距）。参数可调，表格行可增删，结果实时更新。</div>
+
+    <div class="field"><label>延米装药量 (kg/m)</label><input id="iLine" type="number" step="0.1" min="0.1" value="5"></div>
+    <div class="field"><label>炸药单耗 (kg/m³)</label><input id="iCons" type="number" step="0.01" min="0.01" value="0.4"></div>
+
+    <div class="formula">
+      <b>单孔药量</b> B = ROUND((L − S) × I ÷ 2, 0) × 2<br>
+      <b>孔距＝排距</b> a = √(B ÷ L ÷ q)，保留 1 位小数<br>
+      L 孔深 · S 填塞 · I 延米装药量 · q 单耗
+    </div>
+
+    <div class="row2">
+      <button id="addRow" class="ghost">＋ 添加孔深档</button>
+    </div>
+    <div class="row2">
+      <button id="print">打印 / 存 PDF</button>
+      <button class="ghost" id="reset">恢复默认</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="stage">
+    <h2>计算表 <span style="font-size:11.5px" class="tot">B 四舍五入到 2 的倍数；a 四舍五入到 0.1 m</span></h2>
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th style="width:110px">孔深 L (m)</th>
+          <th style="width:110px">填塞长度 S (m)</th>
+          <th>装药长度 L−S (m)</th>
+          <th>单孔药量 B (kg)</th>
+          <th>孔距＝排距 a (m)</th>
+          <th style="width:46px"></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="tot" id="tot"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var tbody = document.getElementById('tbody');
+  var errBox = document.getElementById('err');
+
+  // 默认行：3~8m 填塞 2.5，9~13m 填塞 3.0（与原表一致）
+  var DEFAULTS = [];
+  for (var L = 3; L <= 8; L++) DEFAULTS.push([L, 2.5]);
+  for (L = 9; L <= 13; L++) DEFAULTS.push([L, 3.0]);
+
+  function r1(x){ return Math.round(x); }          // ROUND(·, 0)
+  function r2(x){ return Math.round(x * 10) / 10; } // ROUND(·, 1)
+
+  function calc(L, S, I, q){
+    var B = r1((L - S) * I / 2) * 2;          // 单孔药量，取整到 2 的倍数
+    var a = r2(Math.sqrt((B / L) / q));        // 正方形布孔边长（孔距＝排距）
+    return {B: B, a: a};
+  }
+
+  function addRow(L, S){
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input type="number" step="0.1" min="0.1" class="inL" value="' + L + '"></td>' +
+      '<td><input type="number" step="0.1" min="0" class="inS" value="' + S + '"></td>' +
+      '<td class="cLen">—</td>' +
+      '<td class="cB res">—</td>' +
+      '<td class="ca res">—</td>' +
+      '<td><button class="del" title="删除此行">✕</button></td>';
+    tbody.appendChild(tr);
+  }
+
+  function inputs(){
+    var I = parseFloat(document.getElementById('iLine').value);
+    var q = parseFloat(document.getElementById('iCons').value);
+    if (!(I > 0) || !(q > 0)){
+      errBox.style.display = 'block';
+      errBox.textContent = '延米装药量、单耗必须为正数。';
+      return null;
+    }
+    errBox.style.display = 'none';
+    return {I: I, q: q};
+  }
+
+  function refresh(){
+    var p = inputs(); if (!p) return;
+    var rows = tbody.querySelectorAll('tr');
+    var bad = false, n = 0;
+    rows.forEach(function(tr){
+      var L = parseFloat(tr.querySelector('.inL').value);
+      var S = parseFloat(tr.querySelector('.inS').value);
+      tr.querySelector('.cLen').textContent = (isFinite(L) && isFinite(S)) ? r2(L - S) : '—';
+      if (!(L > 0) || !(S >= 0) || S >= L || (L - S) <= 0){
+        tr.querySelector('.cB').textContent = '—';
+        tr.querySelector('.ca').textContent = '—';
+        bad = true;
+        return;
+      }
+      var r = calc(L, S, p.I, p.q);
+      tr.querySelector('.cB').textContent = r.B;
+      tr.querySelector('.ca').textContent = r.a.toFixed(1);
+      n++;
+    });
+    var avg = 0; if (n > 0){
+      var sum = 0;
+      rows.forEach(function(tr){
+        var aa = parseFloat(tr.querySelector('.ca').textContent);
+        if (isFinite(aa)) sum += aa;
+      });
+      avg = sum / n;
+    }
+    document.getElementById('tot').innerHTML =
+      (bad ? '⚠️ 有行参数不合法（填塞需 ≥0 且小于孔深）。' : '') +
+      '有效行 ' + n + ' 档；平均孔距 ≈ <b>' + (n ? avg.toFixed(2) : '—') + '</b> m。';
+  }
+
+  tbody.addEventListener('input', refresh);
+  document.getElementById('iLine').addEventListener('input', refresh);
+  document.getElementById('iCons').addEventListener('input', refresh);
+  tbody.addEventListener('click', function(e){
+    var b = e.target.closest('.del');
+    if (b && tbody.querySelectorAll('tr').length > 1){
+      b.closest('tr').remove();
+      refresh();
+    }
+  });
+  document.getElementById('addRow').addEventListener('click', function(){
+    addRow(3, 2.5);
+    refresh();
+  });
+  document.getElementById('reset').addEventListener('click', function(){
+    tbody.innerHTML = '';
+    DEFAULTS.forEach(function(d){ addRow(d[0], d[1]); });
+    document.getElementById('iLine').value = 5;
+    document.getElementById('iCons').value = 0.4;
+    refresh();
+  });
+  document.getElementById('print').addEventListener('click', window.print);
+
+  DEFAULTS.forEach(function(d){ addRow(d[0], d[1]); });
+  refresh();
+})();
+</script>
+</body>
+</html>
