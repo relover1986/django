@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隧道开挖立体图 v22（靖宇1#施工支洞·录入/查看分离）</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#12151c;color:#e8e8e8;font-family:"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+  canvas{display:block}
+
+  /* ===================== 录入页 ===================== */
+  #formPage{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;padding:14px}
+  #formPage.on{display:block}
+  .fcard{max-width:640px;margin:0 auto;background:rgba(0,0,0,.55);border:1px solid #262d3b;border-radius:12px;padding:16px}
+  .fcard h2{font-size:17px;color:#cfe2ff;font-weight:600;margin-bottom:4px}
+  .fsub{font-size:12px;color:#8b95a8;margin-bottom:14px;line-height:1.6}
+  .frow{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:10px;margin-bottom:10px}
+  .frow label,.gname{font-size:14px;color:#c3cbdb}
+  .frow input,.frow3 input{width:100%;background:#1a1f2b;color:#fff;border:1px solid #333b4c;border-radius:8px;padding:9px 10px;font-size:16px}
+  .fgroup{border:1px solid #262d3b;border-radius:10px;padding:10px;margin:4px 0 12px}
+  .fgh{display:grid;grid-template-columns:80px 1fr 1fr;gap:8px;font-size:11px;color:#8b95a8;text-align:right;margin-bottom:4px}
+  .frow3{display:grid;grid-template-columns:80px 1fr 1fr;gap:8px;align-items:center;margin-bottom:8px}
+  .frow3 .gname{font-size:13px}
+  #fErr{font-size:13px;color:#ff9a9a;min-height:18px;margin:6px 0 10px;line-height:1.5}
+  .fbtns{display:flex;gap:10px;position:sticky;bottom:0;background:linear-gradient(rgba(18,21,28,0),#12151c 30%);padding-top:10px}
+  .fbtns button{flex:1;border-radius:10px;padding:12px 0;font-size:15px;cursor:pointer;border:1px solid #3a4150;background:#1d2230;color:#e8e8e8}
+  .fbtns .primary{background:#2b5ea8;border-color:#3f7fd0;color:#fff;font-weight:600;flex:2}
+  .fbtns .primary:active{background:#1f4a86}
+
+  /* ===================== 三维页 ===================== */
+  #viewPage{display:none}
+  #viewPage.on{display:block}
+  #head{position:fixed;top:0;left:0;right:0;z-index:30}
+  #topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+          padding:8px 10px;background:rgba(8,10,15,.86);border-bottom:1px solid #232a38}
+  #btns{display:flex;gap:8px}
+  #topbar .ttl{font-size:15px;font-weight:700;color:#fff;letter-spacing:1px;white-space:nowrap}
+  #pick{flex:1 1 180px;min-width:120px;max-width:340px;background:#1a1f2b;color:#fff;border:1px solid #333b4c;border-radius:8px;
+        padding:8px 10px;font-size:16px}
+  #topbar button{background:rgba(30,36,52,.95);color:#e8e8e8;border:1px solid #3a4150;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer}
+  #topbar button:active{background:#2a3350}
+  #sumline{background:rgba(8,10,15,.78);padding:5px 10px 6px;
+           font-size:12px;line-height:1.55;color:#b9c4d6;border-bottom:1px solid #1d2330}
+  .srow{display:grid;grid-template-columns:46px 118px 84px 74px;gap:4px;align-items:baseline;max-width:640px}
+  .srow .sl{font-weight:600}
+  .srow .sv{color:#9aa4b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srow .sr{text-align:right;color:#ff8a8a}
+  .srow .sk{text-align:right;color:#ffd166}
+  .stot{border-top:1px solid #262d3b;margin-top:3px;padding-top:3px;display:flex;flex-wrap:wrap;gap:2px 10px;max-width:640px}
+  .stot .t1{color:#fff;font-weight:600}
+  .red{color:#ff7b7b}.yel{color:#ffd166}.grn{color:#7ee08a}.blu{color:#5ba8ff}
+  @media (max-width:760px){
+    #topbar{gap:6px;padding:7px 8px}
+    #topbar .ttl{font-size:14px}
+    #pick{order:2;flex:1 1 110px;font-size:16px;padding:9px 10px}
+    #btns{order:3;flex-basis:100%;gap:6px}
+    #btns button{flex:1;padding:8px 0;font-size:13px}
+    #sumline{font-size:11.5px;padding:4px 8px 5px}
+    .srow{grid-template-columns:40px 1fr 74px 66px;gap:3px;max-width:none}
+    .fcard{padding:14px 12px}
+    .frow{grid-template-columns:96px 1fr}
+    .frow3{grid-template-columns:64px 1fr 1fr}
+    .fgh{grid-template-columns:64px 1fr 1fr}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 录入页 ============ -->
+<div id="formPage">
+  <div class="fcard">
+    <h2 id="fTitle">设计参数录入</h2>
+    <div class="fsub">填好后点「保存并查看」，会直接跳到三维页并打开这一条。</div>
+    <div class="frow"><label for="fCode">设计编号</label><input id="fCode" type="text" placeholder="如 JS1#-001" autocomplete="off"></div>
+    <div class="frow"><label for="fDate">日期</label><input id="fDate" type="date"></div>
+
+    <div class="fgroup">
+      <div class="fgh"><span></span><span>桩号 m</span><span>孔深 m</span></div>
+      <div class="frow3"><span class="gname">上部</span><input id="fUpZ" type="number" step="0.1" min="15" max="400" inputmode="decimal"><input id="fUpH" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+      <div class="frow3"><span class="gname">窄幅 220</span><input id="fLZ" type="number" step="0.1" min="15" max="400" inputmode="decimal"><input id="fLH" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+      <div class="frow3"><span class="gname">宽幅 650</span><input id="fRZ" type="number" step="0.1" min="15" max="400" inputmode="decimal"><input id="fRH" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+    </div>
+
+    <div class="frow"><label for="fRockTxt">岩石全长 m</label><span id="fRockTxt">200（固定）</span></div>
+    <div class="frow"><label for="fQ">炸药单耗 q</label><input id="fQ" type="number" step="0.05" min="0" max="10" value="1.0" inputmode="decimal"></div>
+
+    <div id="fErr"></div>
+    <div class="fbtns">
+      <button id="fBack" type="button">← 三维页</button>
+      <button id="fSave" type="button" class="primary">保存并查看 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 三维页 ============ -->
+<div id="viewPage">
+  <div id="head">
+    <div id="topbar">
+      <span class="ttl">🏗 靖宇1#施工支洞</span>
+      <select id="pick" title="选择设计编号"></select>
+      <div id="btns">
+        <button id="btnNew" type="button">＋ 新增</button>
+        <button id="btnEdit" type="button">✎ 编辑</button>
+        <button id="btnTop" type="button">俯视图</button>
+        <button id="btnReset" type="button">复位</button>
+      </div>
+    </div>
+    <div id="sumline"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const API='designs/';
+const ROCK_LEN = 200;   // 岩石全长：常量，固定 200m，不随记录变
+const params=new URLSearchParams(location.search);
+const MODE = params.get('mode')==='input' ? 'input' : 'view';
+const W=8.70, HALF=W/2, R=4.35, WALL=2.20, BOUND=HALF-2.20;
+
+/* ---------- 公共：读数据 / 存数据 ---------- */
+function getCookie(n){ const m=document.cookie.match(new RegExp('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)')); return m?decodeURIComponent(m.pop()):''; }
+function newId(){ return 'd'+Date.now()+Math.floor(Math.random()*900+100); }
+function todayStr(){ const d=new Date(),p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+function num(v,def){ const x=parseFloat(v); return isNaN(x)?def:x; }
+/* 编号自然排序：数字段按数值比（1#D-009 < 1#D-010 < 1#D-100），非数字段按字面 */
+function natCmp(a,b){
+  const tok=s=>String(s||'').match(/(\d+)|(\D+)/g)||[];
+  const A=tok(a), B=tok(b);
+  for(let i=0;i<Math.min(A.length,B.length);i++){
+    const x=A[i], y=B[i], dx=/^\d+$/.test(x), dy=/^\d+$/.test(y);
+    if(dx&&dy){ const d=parseInt(x,10)-parseInt(y,10); if(d) return d; }
+    else { const c=x.localeCompare(y,'zh'); if(c) return c; }
+  }
+  return A.length-B.length;
+}
+function sortRows(rows){ return rows.slice().sort((a,b)=>natCmp(a.code,b.code)); }
+
+async function getDesigns(){
+  const res=await fetch(API,{credentials:'same-origin'});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  const d=await res.json();
+  return {rows:(d.rows||[]).map(normRow), selected:d.selected||''};
+}
+function normRow(r){
+  const n={id:r.id||newId(), code:String(r.code==null?'':r.code), date:String(r.date==null?'':r.date)};
+  ['upZ','upH','lZ','lH','rZ','rH'].forEach(k=>{ n[k]=num(r[k],null); });
+  n.rockLen=ROCK_LEN; n.qK=num(r.qK,1.0);
+  return n;
+}
+async function putDesigns(rows, selected){
+  const res=await fetch(API,{method:'POST',credentials:'same-origin',
+    headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+    body:JSON.stringify({rows:rows, selected:selected})});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  const d=await res.json();
+  if(!d.ok) throw new Error(d.error||'服务器拒绝');
+  return d;
+}
+
+/* ================= 录入页 ================= */
+if(MODE==='input') startForm();
+else startView();
+
+function startForm(){
+  document.getElementById('formPage').classList.add('on');
+  const code=params.get('code')||'';
+  document.getElementById('fDate').value=todayStr();
+  let editing=null;
+
+  (async()=>{
+    try{
+      const d=await getDesigns();
+      if(code){
+        const rec=d.rows.find(r=>r.code===code);
+        if(rec){
+          editing=rec;
+          document.getElementById('fTitle').textContent='编辑：'+rec.code;
+          document.getElementById('fCode').value=rec.code;
+          document.getElementById('fDate').value=rec.date||todayStr();
+          document.getElementById('fUpZ').value=rec.upZ==null?'':rec.upZ;
+          document.getElementById('fUpH').value=rec.upH==null?'':rec.upH;
+          document.getElementById('fLZ').value=rec.lZ==null?'':rec.lZ;
+          document.getElementById('fLH').value=rec.lH==null?'':rec.lH;
+          document.getElementById('fRZ').value=rec.rZ==null?'':rec.rZ;
+          document.getElementById('fRH').value=rec.rH==null?'':rec.rH;
+          document.getElementById('fQ').value=rec.qK;
+        }
+      }
+    }catch(e){ document.getElementById('fErr').textContent='读取数据失败：'+e.message; }
+  })();
+
+  document.getElementById('fBack').onclick=()=>{ location.href='./'; };
+  document.getElementById('fSave').onclick=async()=>{
+    const err=document.getElementById('fErr');
+    err.textContent='';
+    const rec={
+      id: editing?editing.id:newId(),
+      code: document.getElementById('fCode').value.trim(),
+      date: document.getElementById('fDate').value.trim(),
+      upZ: document.getElementById('fUpZ').value,
+      upH: document.getElementById('fUpH').value,
+      lZ: document.getElementById('fLZ').value,
+      lH: document.getElementById('fLH').value,
+      rZ: document.getElementById('fRZ').value,
+      rH: document.getElementById('fRH').value,
+      rockLen: ROCK_LEN,
+      qK: document.getElementById('fQ').value
+    };
+    const checks=[['code','设计编号'],['date','日期'],['upZ','上部桩号'],['upH','上部孔深'],
+                  ['lZ','窄幅桩号'],['lH','窄幅孔深'],['rZ','宽幅桩号'],['rH','宽幅孔深']];
+    for(const [k,label] of checks){
+      if(rec[k]===''||rec[k]==null){ err.textContent='请填写：'+label; return; }
+    }
+    if(+rec.upZ<15||+rec.rZ<15||+rec.lZ<15){ err.textContent='桩号应 ≥ 15（桩号=已挖米数+15）'; return; }
+    if(+rec.upH>10||+rec.lH>10||+rec.rH>10){ err.textContent='孔深应在 0~10 m'; return; }
+
+    const btn=document.getElementById('fSave'); btn.disabled=true; btn.textContent='保存中…';
+    try{
+      const d=await getDesigns();
+      const dup=d.rows.find(r=>r.code===rec.code && r.id!==rec.id);
+      if(dup){ err.textContent='编号「'+rec.code+'」已存在，换个编号'; btn.disabled=false; btn.textContent='保存并查看 →'; return; }
+      const rows=d.rows.slice();
+      const i=rows.findIndex(r=>r.id===rec.id);
+      ['upZ','upH','lZ','lH','rZ','rH','rockLen','qK'].forEach(k=>{ rec[k]=num(rec[k],0); });
+      if(i>=0) rows[i]=rec; else rows.push(rec);
+      await putDesigns(rows, rec.id);
+      location.href='./?code='+encodeURIComponent(rec.code);
+    }catch(e){
+      err.textContent='保存失败：'+e.message;
+      btn.disabled=false; btn.textContent='保存并查看 →';
+    }
+  };
+}
+
+/* ================= 三维页 ================= */
+function startView(){
+  document.getElementById('viewPage').classList.add('on');
+
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x12151c);
+  const camera=new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 800);
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(devicePixelRatio);
+  document.body.appendChild(renderer.domElement);
+  const controls=new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping=true;
+  scene.add(new THREE.AmbientLight(0xffffff,.6));
+  const dl=new THREE.DirectionalLight(0xffffff,.9); dl.position.set(10,14,8); scene.add(dl);
+  const dl2=new THREE.DirectionalLight(0xffeedd,.25); dl2.position.set(-8,4,-6); scene.add(dl2);
+  const GROUP=new THREE.Group(); scene.add(GROUP);
+  window.__three={scene:scene,camera:camera,controls:controls,renderer:renderer,GROUP:GROUP};
+  const HOME_POS=new THREE.Vector3(14,8,-30), HOME_TARGET=new THREE.Vector3(0,3.0,16);
+  const HOME_POS_M=new THREE.Vector3(21,12,-46);
+
+  function archPts(){ const pts=[]; const N=48;
+    for(let i=0;i<=N;i++){ const a=Math.PI-Math.PI*i/N; pts.push(new THREE.Vector2(Math.cos(a)*R, WALL+Math.sin(a)*R)); }
+    return pts; }
+  function upperShape(){ const s=new THREE.Shape(); s.moveTo(-HALF,WALL);
+    archPts().forEach(p=>s.lineTo(p.x,p.y)); s.lineTo(HALF,WALL); s.lineTo(-HALF,WALL); return s; }
+  function rectShape(x0,x1){ const s=new THREE.Shape(); s.moveTo(x0,0); s.lineTo(x1,0); s.lineTo(x1,WALL); s.lineTo(x0,WALL); return s; }
+  const upShapeF=upperShape();
+  function shapeArea(sh){ return Math.abs(THREE.ShapeUtils.area(sh.getPoints(64))); }
+  const A_UP=shapeArea(upperShape()), A_L=(HALF-BOUND)*WALL, A_R=(BOUND+HALF)*WALL;
+
+  let cur=null, parts=[];
+  function clearParts(){ parts.forEach(o=>{ GROUP.remove(o); o.geometry&&o.geometry.dispose(); }); parts=[]; }
+  function blastSeg(shape,z0,h){ const g=new THREE.ExtrudeGeometry(shape,{depth:Math.max(0.01,h),bevelEnabled:false}); g.translate(0,0,z0);
+    const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xff4d4d,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0xff8a8a})); GROUP.add(m); GROUP.add(e);
+    parts.push(m,e); }
+
+  const labelSprites=[];
+  function mkLabel(text,x,y,z,color,scale){
+    const c=document.createElement('canvas'); c.width=640; c.height=140;
+    const g=c.getContext('2d'); g.font='bold 52px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.textAlign='center'; g.textBaseline='middle';
+    g.strokeStyle='rgba(0,0,0,.9)'; g.lineWidth=10; g.strokeText(text,320,70);
+    g.fillStyle=color||'#fff'; g.fillText(text,320,70);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));
+    sp.position.set(x,y,z); sp.scale.set(scale,scale*.22,1); GROUP.add(sp); return sp;
+  }
+  function labels(Ll,Lr,Lup){
+    labelSprites.forEach(l=>GROUP.remove(l)); labelSprites.length=0;
+    labelSprites.push(mkLabel('掌子面 '+(15+Ll).toFixed(1),(BOUND+HALF)/2,1.1,Ll+0.6,'#ffd166',3.6));
+    labelSprites.push(mkLabel('掌子面 '+(15+Lr).toFixed(1),(-HALF+BOUND)/2,1.1,Lr+0.6,'#5ba8ff',3.6));
+    labelSprites.push(mkLabel('掌子面 '+(15+Lup).toFixed(1),0,WALL+R*.45,Lup-0.2,'#7ee08a',4.2));
+    labelSprites.push(mkLabel('220 分界',BOUND-0.7,WALL+0.6,Math.max(Ll,Lr)/2,'#ffffff',2.8));
+  }
+
+  function rebuild(rec){
+    cur=rec; clearParts();
+    const Lup=Math.max(0,rec.upZ-15), Ll=Math.max(0,rec.lZ-15), Lr=Math.max(0,rec.rZ-15);
+    const Lrock=ROCK_LEN;
+    const Hup=Math.max(0,rec.upH||0), Hl=Math.max(0,rec.lH||0), Hr=Math.max(0,rec.rH||0);
+
+    const gU=new THREE.ExtrudeGeometry(upShapeF,{depth:Math.max(.05,Lrock-Lup-Hup),bevelEnabled:false}); gU.translate(0,0,Lup+Hup);
+    const mUp=new THREE.Mesh(gU,new THREE.MeshPhongMaterial({color:0x3fbf5a,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mUp);
+    const eUp=new THREE.LineSegments(new THREE.EdgesGeometry(gU),new THREE.LineBasicMaterial({color:0x7ee08a,transparent:true,opacity:.7})); GROUP.add(eUp); parts.push(mUp,eUp);
+    const fU=new THREE.ShapeGeometry(upperShape()); fU.translate(0,0,Lup);
+    const fUp=new THREE.Mesh(fU,new THREE.MeshPhongMaterial({color:0x7ee08a,side:THREE.DoubleSide})); GROUP.add(fUp);
+    const fUpE=new THREE.LineSegments(new THREE.EdgesGeometry(fU),new THREE.LineBasicMaterial({color:0x7ee08a})); GROUP.add(fUpE); parts.push(fUp,fUpE);
+
+    const gL=new THREE.ExtrudeGeometry(rectShape(BOUND,HALF),{depth:Math.max(.05,Lrock-Ll-Hl),bevelEnabled:false}); gL.translate(0,0,Ll+Hl);
+    const mL=new THREE.Mesh(gL,new THREE.MeshPhongMaterial({color:0xe0a91a,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mL);
+    const eL=new THREE.LineSegments(new THREE.EdgesGeometry(gL),new THREE.LineBasicMaterial({color:0xffd166,transparent:true,opacity:.8})); GROUP.add(eL); parts.push(mL,eL);
+    const fLg=new THREE.ShapeGeometry(rectShape(BOUND,HALF)); fLg.translate(0,0,Ll);
+    const fL=new THREE.Mesh(fLg,new THREE.MeshPhongMaterial({color:0xffd166,side:THREE.DoubleSide})); GROUP.add(fL);
+    const fLE=new THREE.LineSegments(new THREE.EdgesGeometry(fLg),new THREE.LineBasicMaterial({color:0xffd166})); GROUP.add(fLE); parts.push(fL,fLE);
+
+    const gR=new THREE.ExtrudeGeometry(rectShape(-HALF,BOUND),{depth:Math.max(.05,Lrock-Lr-Hr),bevelEnabled:false}); gR.translate(0,0,Lr+Hr);
+    const mR=new THREE.Mesh(gR,new THREE.MeshPhongMaterial({color:0x2f7fd8,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mR);
+    const eR=new THREE.LineSegments(new THREE.EdgesGeometry(gR),new THREE.LineBasicMaterial({color:0x9fd0ff,transparent:true,opacity:.8})); GROUP.add(eR); parts.push(mR,eR);
+    const fRg=new THREE.ShapeGeometry(rectShape(-HALF,BOUND)); fRg.translate(0,0,Lr);
+    const fR=new THREE.Mesh(fRg,new THREE.MeshPhongMaterial({color:0x5ba8ff,side:THREE.DoubleSide})); GROUP.add(fR);
+    const fRE=new THREE.LineSegments(new THREE.EdgesGeometry(fRg),new THREE.LineBasicMaterial({color:0x9fd0ff})); GROUP.add(fRE); parts.push(fR,fRE);
+
+    blastSeg(upShapeF,Lup,Hup); blastSeg(rectShape(BOUND,HALF),Ll,Hl); blastSeg(rectShape(-HALF,BOUND),Lr,Hr);
+    labels(Ll,Lr,Lup);
+
+    const VU=A_UP*Hup, VL=A_L*Hl, VR=A_R*Hr, q=Math.max(0,rec.qK||0);
+    const line=(cls,label,z,h,V)=>'<div class="srow"><span class="sl '+cls+'">'+label+'</span>'+
+      '<span class="sv">桩 '+(15+z).toFixed(1)+' · 深 '+h.toFixed(1)+'</span>'+
+      '<span class="sr">'+V.toFixed(2)+' m³</span>'+
+      '<span class="sk">'+(V*q).toFixed(1)+' kg</span></div>';
+    document.getElementById('sumline').innerHTML =
+      line('grn','上部',Lup,Hup,VU) + line('yel','窄幅',Ll,Hl,VL) + line('blu','宽幅',Lr,Hr,VR) +
+      '<div class="stot"><span class="t1">合计 '+(VU+VL+VR).toFixed(2)+' m³</span>'+
+      '<span class="t1" style="color:#ffd166">炸药 '+((VU+VL+VR)*q).toFixed(1)+' kg</span>'+
+      '<span>q='+q.toFixed(2)+'</span><span>全长 '+Lrock+' m</span></div>';
+    applyViewOffset();
+  }
+
+  function applyFraming(){
+    if(innerWidth<=760){ camera.fov=55; camera.position.copy(HOME_POS_M); }
+    else { camera.fov=48; camera.position.copy(HOME_POS); }
+    controls.target.copy(HOME_TARGET); camera.updateProjectionMatrix(); controls.update();
+  }
+  function applyViewOffset(){
+    const headH=document.getElementById('head').getBoundingClientRect().height;
+    let up=Math.round(innerHeight*0.455 - (headH+innerHeight)/2);   // 模型中心对齐到工具条以下的区域
+    if(innerWidth<=760) up+=110;                                    // 竖屏再抬一档，模型落在可视区上半部
+    if(up) camera.setViewOffset(innerWidth,innerHeight,0,up,innerWidth,innerHeight);
+    else camera.clearViewOffset();
+  }
+
+  window.topView=function(){
+    const zc=ROCK_LEN/2;
+    camera.up.set(0,0,1);
+    camera.position.set(0,46,zc); controls.target.set(0,0,zc); controls.update();
+  };
+  window.resetView=function(){ camera.up.set(0,1,0); applyFraming(); applyViewOffset(); };
+  window.addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight; renderer.setSize(innerWidth,innerHeight);
+    applyFraming(); applyViewOffset(); camera.updateProjectionMatrix();
+  });
+
+  const pick=document.getElementById('pick');
+  let rows=[];
+  function applyCode(code){
+    const rec=rows.find(r=>r.code===code);
+    if(!rec) return;
+    pick.value=code;
+    rebuild(rec);
+    history.replaceState(null,'','./?code='+encodeURIComponent(code));
+  }
+  pick.addEventListener('change',()=>applyCode(pick.value));
+  document.getElementById('btnNew').onclick=()=>{ location.href='./?mode=input'; };
+  document.getElementById('btnEdit').onclick=()=>{
+    if(!cur){ alert('先选一个设计编号'); return; }
+    location.href='./?mode=input&code='+encodeURIComponent(cur.code);
+  };
+  document.getElementById('btnTop').onclick=()=>window.topView();
+  document.getElementById('btnReset').onclick=()=>window.resetView();
+
+  async function load(){
+    try{
+      const d=await getDesigns();
+      rows=sortRows(d.rows);
+      pick.innerHTML='';
+      if(!rows.length){
+        const o=document.createElement('option'); o.value=''; o.textContent='（还没有记录）'; pick.appendChild(o);
+        document.getElementById('sumline').textContent='还没有设计记录，点「＋ 新增」录一条';
+        return;
+      }
+      rows.forEach(r=>{
+        const o=document.createElement('option'); o.value=r.code;
+        o.textContent=r.code+'（'+(r.date||'无日期')+'）';
+        pick.appendChild(o);
+      });
+      const want=params.get('code')||d.selected||rows[rows.length-1].code;
+      const rec=rows.find(r=>r.code===want)||rows[rows.length-1];
+      pick.value=rec.code; rebuild(rec);
+    }catch(e){
+      document.getElementById('sumline').textContent='读取数据失败：'+e.message;
+    }
+  }
+
+  const grid=new THREE.GridHelper(100,50,0x3a3f4a,0x232833); grid.position.y=-3.6; scene.add(grid);
+  applyFraming(); applyViewOffset(); load();
+  (function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); })();
+}
+</script>
+</body>
+</html>

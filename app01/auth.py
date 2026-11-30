@@ -118,3 +118,23 @@ class CorsOptionsMiddleware:
             response['Access-Control-Allow-Headers'] = 'DNT,X-Mx-ReqToken,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-CSRFToken'
             return response
         return self.get_response(request)
+
+
+class M3TunnelOnly(MiddlewareMixin):
+    """ident 在 LIMITED_IDENTS 里的账号只能看隧道页（三维页 + 录入页同路径）及数据接口。"""
+    LIMITED_IDENTS = ('200',)
+    ALLOW_PREFIXES = ('/tunnel-3d/', '/tunnel-3d/designs/', '/login/', '/logout/', '/static/', '/media/')
+
+    def process_request(self, request):
+        info = request.session.get('info')
+        if not info:
+            return
+        ident = str(info.get('ident') or '')
+        if ident not in self.LIMITED_IDENTS:
+            return
+        p = request.path_info or '/'
+        if p in ('/tunnel-3d', '/tunnel-3d/', '/tunnel-3d/designs', '/tunnel-3d/designs/', '/favicon.ico'):
+            return
+        if any(p.startswith(a) for a in self.ALLOW_PREFIXES):
+            return
+        return redirect('/tunnel-3d/')

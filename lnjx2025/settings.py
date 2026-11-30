@@ -52,6 +52,7 @@ MIDDLEWARE = [
     'app01.auth.CorsOptionsMiddleware',
         'app01.auth.M1',
         'app01.auth.M2',
+    'app01.auth.M3TunnelOnly',
 ]
 
 ROOT_URLCONF = "lnjx2025.urls"
