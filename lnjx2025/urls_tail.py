@@ -54,7 +54,9 @@ def tunnel3d_view(request):
 
 
 DESIGNS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tunnel_designs.json")
-DESIGN_KEYS = ("id", "code", "date", "upZ", "upH", "lZ", "lH", "rZ", "rH", "rockLen", "qK")
+DESIGN_KEYS = ("id", "code", "date", "upZ", "upH", "lZ", "lH", "rZ", "rH",
+               "s1W", "s1Z", "s1H", "s2W", "s2Z", "s2H", "s3W", "s3Z", "s3H",
+               "rockLen", "qK")
 
 
 def tunnel_designs_view(request):

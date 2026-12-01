@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>隧道开挖立体图 v22（靖宇1#施工支洞·录入/查看分离）</title>
+<title>隧道开挖立体图 v23（靖宇1#施工支洞·下半部三段）</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   body{background:#12151c;color:#e8e8e8;font-family:"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
@@ -49,7 +49,7 @@
   .srow .sk{text-align:right;color:#ffd166}
   .stot{border-top:1px solid #262d3b;margin-top:3px;padding-top:3px;display:flex;flex-wrap:wrap;gap:2px 10px;max-width:640px}
   .stot .t1{color:#fff;font-weight:600}
-  .red{color:#ff7b7b}.yel{color:#ffd166}.grn{color:#7ee08a}.blu{color:#5ba8ff}
+  .red{color:#ff7b7b}.yel{color:#ffd166}.grn{color:#7ee08a}.blu{color:#5ba8ff}.pur{color:#c9a3ea}
   @media (max-width:760px){
     #topbar{gap:6px;padding:7px 8px}
     #topbar .ttl{font-size:14px}
@@ -77,9 +77,16 @@
 
     <div class="fgroup">
       <div class="fgh"><span></span><span>桩号 m</span><span>孔深 m</span></div>
-      <div class="frow3"><span class="gname">上部</span><input id="fUpZ" type="number" step="0.1" min="15" max="400" inputmode="decimal"><input id="fUpH" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
-      <div class="frow3"><span class="gname">窄幅 220</span><input id="fLZ" type="number" step="0.1" min="15" max="400" inputmode="decimal"><input id="fLH" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
-      <div class="frow3"><span class="gname">宽幅 670</span><input id="fRZ" type="number" step="0.1" min="15" max="400" inputmode="decimal"><input id="fRH" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+      <div class="frow3"><span class="gname">上部</span><input id="fUpZ" type="number" step="0.1" min="10" max="400" inputmode="decimal"><input id="fUpH" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+      <div class="frow3"><span class="gname">下部①</span><input id="fS1Z" type="number" step="0.1" min="10" max="400" inputmode="decimal"><input id="fS1H" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+      <div class="frow3"><span class="gname">下部②</span><input id="fS2Z" type="number" step="0.1" min="10" max="400" inputmode="decimal"><input id="fS2H" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+      <div class="frow3"><span class="gname">下部③</span><input id="fS3Z" type="number" step="0.1" min="10" max="400" inputmode="decimal"><input id="fS3H" type="number" step="0.1" min="0" max="10" inputmode="decimal"></div>
+    </div>
+
+    <div class="fgroup">
+      <div class="frow"><label for="fW1">下部① 宽 m</label><input id="fW1" type="number" step="0.1" min="0.1" max="8.8" value="1.0" inputmode="decimal"></div>
+      <div class="frow"><label for="fW2">下部② 宽 m</label><input id="fW2" type="number" step="0.1" min="0.1" max="8.8" value="6.9" inputmode="decimal"></div>
+      <div class="frow"><label>下部③ 宽 m</label><span id="fW3Txt" style="font-size:15px;color:#c9a3ea">1.00（自动 = 8.90 − 前两段）</span></div>
     </div>
 
     <div class="frow"><label for="fRockTxt">岩石全长 m</label><span id="fRockTxt">200（固定）</span></div>
@@ -118,8 +125,22 @@ const ROCK_LEN = 200;   // 岩石全长：常量，固定 200m，不随记录变
 const params=new URLSearchParams(location.search);
 const MODE = params.get('mode')==='input' ? 'input' : 'view';
 const W=8.90, HALF=W/2, WALL=2.00, UP_H=2.14, ARCH_H=3.07;
+const Z0=10;            // 桩号基点：桩号 = 模型 z + Z0，即模型从桩号 10 起（原 15 改为 10）
 const RECT_TOP=WALL+UP_H, R=(HALF*HALF+ARCH_H*ARCH_H)/(2*ARCH_H), ARC_CY=RECT_TOP-(R-ARCH_H);
-const BOUND=HALF-2.20;
+/* 下半部三段：① 1.00 / ② 6.90 默认，③ 自动 = 8.90 − ① − ②；每段独立桩号+孔深；三段高度都到墙顶 WALL=2.00 */
+const SEG_W1_DEF=1.0, SEG_W2_DEF=6.9;
+const SEG_STYLE=[
+  {key:'s1', name:'下部①', c:0xe0a91a, lc:0xffd166, lcText:'#ffd166', cls:'yel'},
+  {key:'s2', name:'下部②', c:0x2f7fd8, lc:0x9fd0ff, lcText:'#9fd0ff', cls:'blu'},
+  {key:'s3', name:'下部③', c:0x8a5cc9, lc:0xc9a3ea, lcText:'#c9a3ea', cls:'pur'}
+];
+/* 按记录展开三段几何定义：从 +x 侧（默认视角画面最左）往 -x 依次排 ①②③ */
+function segDefs(rec){
+  const w1=Math.max(0,num(rec.s1W,SEG_W1_DEF)), w2=Math.max(0,num(rec.s2W,SEG_W2_DEF));
+  const ws=[w1,w2,Math.max(0, W-w1-w2)];
+  return SEG_STYLE.map((s,i)=>({key:s.key, name:s.name, c:s.c, lc:s.lc, cls:s.cls,
+    w:ws[i], z:num(rec[s.key+'Z'],Z0), h:Math.max(0,num(rec[s.key+'H'],0))}));
+}
 
 /* ---------- 公共：读数据 / 存数据 ---------- */
 function getCookie(n){ const m=document.cookie.match(new RegExp('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)')); return m?decodeURIComponent(m.pop()):''; }
@@ -158,7 +179,16 @@ async function getDesigns(){
 }
 function normRow(r){
   const n={id:r.id||newId(), code:String(r.code==null?'':r.code), date:String(r.date==null?'':r.date)};
-  ['upZ','upH','lZ','lH','rZ','rH'].forEach(k=>{ n[k]=num(r[k],null); });
+  n.upZ=num(r.upZ,null); n.upH=num(r.upH,null);
+  if(num(r.s1W,null)!=null){
+    /* 新格式：三段各自存 s1W/s1Z/s1H … s3W/s3Z/s3H */
+    ['s1','s2','s3'].forEach(k=>{ n[k+'W']=num(r[k+'W'],null); n[k+'Z']=num(r[k+'Z'],null); n[k+'H']=num(r[k+'H'],null); });
+  }else{
+    /* 老格式（lZ/lH 窄幅 2.20、rZ/rH 宽幅 6.70）→ 铺成三段：①=原窄幅 ②=原宽幅 ③ 留空（宽 0、体积 0） */
+    n.s1W=2.2;  n.s1Z=num(r.lZ,null); n.s1H=Math.max(0,num(r.lH,0));
+    n.s2W=6.7;  n.s2Z=num(r.rZ,null); n.s2H=Math.max(0,num(r.rH,0));
+    n.s3W=0;    n.s3Z=num(r.rZ,null); n.s3H=0;
+  }
   n.rockLen=ROCK_LEN; n.qK=num(r.qK,1.0);
   return n;
 }
@@ -182,39 +212,48 @@ function startForm(){
   document.getElementById('fDate').value=todayStr();
   let editing=null;
 
+  function fillW3(){
+    const w1=num(document.getElementById('fW1').value,0), w2=num(document.getElementById('fW2').value,0);
+    const w3=W-w1-w2;
+    const t=document.getElementById('fW3Txt');
+    t.textContent = (w3>0.001 ? w3.toFixed(2) : '0.00') + '（自动 = 8.90 − ① − ②）';
+    t.style.color = w3>0.001 ? '#c9a3ea' : '#ff7b7b';
+  }
+  ['fW1','fW2'].forEach(id=>document.getElementById(id).addEventListener('input',fillW3));
+
   (async()=>{
     try{
       const d=await getDesigns();
+      const setV=(id,v)=>{ document.getElementById(id).value = v==null?'':String(v); };
       if(code){
         const rec=d.rows.find(r=>r.code===code);
         if(rec){
           editing=rec;
           document.getElementById('fTitle').textContent='编辑：'+rec.code;
-          document.getElementById('fCode').value=rec.code;
-          document.getElementById('fDate').value=rec.date||todayStr();
-          document.getElementById('fUpZ').value=rec.upZ==null?'':rec.upZ;
-          document.getElementById('fUpH').value=rec.upH==null?'':rec.upH;
-          document.getElementById('fLZ').value=rec.lZ==null?'':rec.lZ;
-          document.getElementById('fLH').value=rec.lH==null?'':rec.lH;
-          document.getElementById('fRZ').value=rec.rZ==null?'':rec.rZ;
-          document.getElementById('fRH').value=rec.rH==null?'':rec.rH;
-          document.getElementById('fQ').value=rec.qK;
+          setV('fCode', rec.code); setV('fDate', rec.date||todayStr());
+          setV('fW1', num(rec.s1W,SEG_W1_DEF)); setV('fW2', num(rec.s2W,SEG_W2_DEF));
+          setV('fUpZ',rec.upZ); setV('fUpH',rec.upH);
+          setV('fS1Z',rec.s1Z); setV('fS1H',rec.s1H);
+          setV('fS2Z',rec.s2Z); setV('fS2H',rec.s2H);
+          setV('fS3Z',rec.s3Z); setV('fS3H',rec.s3H);
+          setV('fQ',rec.qK);
         }
       } else {
-        // 新增：默认填 max+1（1#D-009 → 1#D-010 → 1#D-011），仍可自由编辑
+        // 新增：编号默认 max+1（1#D-009 → 1#D-010），仍可自由编辑
         const c=nextCode(d.rows);
         if(c) document.getElementById('fCode').value=c;
-        // 桩号默认 = 上次设计的桩号 + 孔深（020+3 → 023），孔深沿用上次，均可自由编辑
+        // 桩号默认 = 上次设计的桩号 + 孔深，孔深沿用上次，三段各自独立，均可自由编辑
         const last = (d.rows||[]).filter(r=>r.code).sort((a,b)=>natCmp(a.code,b.code)).pop();
         if(last){
-          const pairs=[['fUpZ','upZ','fUpH','upH'],['fLZ','lZ','fLH','lH'],['fRZ','rZ','fRH','rH']];
+          const pairs=[['fUpZ','upZ','fUpH','upH'],['fS1Z','s1Z','fS1H','s1H'],['fS2Z','s2Z','fS2H','s2H'],['fS3Z','s3Z','fS3H','s3H']];
           for(const [idZ,kZ,idH,kH] of pairs){
             const z=num(last[kZ],null), h=num(last[kH],null);
-            if(z!=null) document.getElementById(idZ).value = h!=null ? +((z+h).toFixed(2)) : z;
-            if(h!=null) document.getElementById(idH).value = h;
+            if(z!=null) document.getElementById(idZ).value = String(h!=null ? +((z+h).toFixed(2)) : z);
+            if(h!=null) document.getElementById(idH).value = String(h);
           }
         }
       }
+      fillW3();
     }catch(e){ document.getElementById('fErr').textContent='读取数据失败：'+e.message; }
   })();
 
@@ -222,26 +261,30 @@ function startForm(){
   document.getElementById('fSave').onclick=async()=>{
     const err=document.getElementById('fErr');
     err.textContent='';
+    const g=id=>document.getElementById(id).value;
+    const w1=num(g('fW1'),NaN), w2=num(g('fW2'),NaN);
+    if(!(w1>0)||!(w2>0)){ err.textContent='下部①、② 的宽度要大于 0'; return; }
+    if(w1+w2>=W-0.01){ err.textContent='①+② 已占满 8.90 m（'+w1+' + '+w2+'），下部③ 没有宽度'; return; }
     const rec={
       id: editing?editing.id:newId(),
-      code: document.getElementById('fCode').value.trim(),
-      date: document.getElementById('fDate').value.trim(),
-      upZ: document.getElementById('fUpZ').value,
-      upH: document.getElementById('fUpH').value,
-      lZ: document.getElementById('fLZ').value,
-      lH: document.getElementById('fLH').value,
-      rZ: document.getElementById('fRZ').value,
-      rH: document.getElementById('fRH').value,
+      code: g('fCode').trim(),
+      date: g('fDate').trim(),
+      upZ: g('fUpZ'),
+      upH: g('fUpH'),
+      s1W: w1, s1Z: g('fS1Z'), s1H: g('fS1H'),
+      s2W: w2, s2Z: g('fS2Z'), s2H: g('fS2H'),
+      s3W: +((W-w1-w2).toFixed(2)), s3Z: g('fS3Z'), s3H: g('fS3H'),
       rockLen: ROCK_LEN,
-      qK: document.getElementById('fQ').value
+      qK: g('fQ')
     };
     const checks=[['code','设计编号'],['date','日期'],['upZ','上部桩号'],['upH','上部孔深'],
-                  ['lZ','窄幅桩号'],['lH','窄幅孔深'],['rZ','宽幅桩号'],['rH','宽幅孔深']];
+                  ['s1Z','下部①桩号'],['s1H','下部①孔深'],['s2Z','下部②桩号'],['s2H','下部②孔深'],
+                  ['s3Z','下部③桩号'],['s3H','下部③孔深']];
     for(const [k,label] of checks){
       if(rec[k]===''||rec[k]==null){ err.textContent='请填写：'+label; return; }
     }
-    if(+rec.upZ<15||+rec.rZ<15||+rec.lZ<15){ err.textContent='桩号应 ≥ 15（桩号=已挖米数+15）'; return; }
-    if(+rec.upH>10||+rec.lH>10||+rec.rH>10){ err.textContent='孔深应在 0~10 m'; return; }
+    if(+rec.upZ<Z0||+rec.s1Z<Z0||+rec.s2Z<Z0||+rec.s3Z<Z0){ err.textContent='桩号应 ≥ '+Z0+'（桩号 = 已挖米数 + '+Z0+'）'; return; }
+    if(+rec.upH>10||+rec.s1H>10||+rec.s2H>10||+rec.s3H>10){ err.textContent='孔深应在 0~10 m'; return; }
 
     const btn=document.getElementById('fSave'); btn.disabled=true; btn.textContent='保存中…';
     try{
@@ -250,7 +293,7 @@ function startForm(){
       if(dup){ err.textContent='编号「'+rec.code+'」已存在，换个编号'; btn.disabled=false; btn.textContent='保存并查看 →'; return; }
       const rows=d.rows.slice();
       const i=rows.findIndex(r=>r.id===rec.id);
-      ['upZ','upH','lZ','lH','rZ','rH','rockLen','qK'].forEach(k=>{ rec[k]=num(rec[k],0); });
+      ['upZ','upH','s1Z','s1H','s2Z','s2H','s3Z','s3H','rockLen','qK'].forEach(k=>{ rec[k]=num(rec[k],0); });
       if(i>=0) rows[i]=rec; else rows.push(rec);
       await putDesigns(rows, rec.id);
       location.href='./?code='+encodeURIComponent(rec.code);
@@ -291,12 +334,12 @@ function startView(){
   function rectShape(x0,x1){ const s=new THREE.Shape(); s.moveTo(x0,0); s.lineTo(x1,0); s.lineTo(x1,WALL); s.lineTo(x0,WALL); return s; }
   const upShapeF=upperShape();
   function shapeArea(sh){ return Math.abs(THREE.ShapeUtils.area(sh.getPoints(64))); }
-  const A_UP=shapeArea(upperShape()), A_L=(HALF-BOUND)*WALL, A_R=(BOUND+HALF)*WALL;
+  const A_UP=shapeArea(upperShape());
 
   let cur=null, parts=[];
   function clearParts(){ parts.forEach(o=>{ GROUP.remove(o); o.geometry&&o.geometry.dispose(); }); parts=[]; }
   function blastSeg(shape,z0,h){ const g=new THREE.ExtrudeGeometry(shape,{depth:Math.max(0.01,h),bevelEnabled:false}); g.translate(0,0,z0);
-    const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xff4d4d,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));
+    const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xff4d4d,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));
     const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0xff8a8a})); GROUP.add(m); GROUP.add(e);
     parts.push(m,e); }
 
@@ -310,20 +353,33 @@ function startView(){
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));
     sp.position.set(x,y,z); sp.scale.set(scale,scale*.22,1); GROUP.add(sp); return sp;
   }
-  function labels(Ll,Lr,Lup){
+  function labels(segs,Lup){
     labelSprites.forEach(l=>GROUP.remove(l)); labelSprites.length=0;
-    labelSprites.push(mkLabel('掌子面 '+(15+Ll).toFixed(1),(BOUND+HALF)/2,1.1,Ll+0.6,'#ffd166',3.6));
-    labelSprites.push(mkLabel('掌子面 '+(15+Lr).toFixed(1),(-HALF+BOUND)/2,1.1,Lr+0.6,'#5ba8ff',3.6));
-    labelSprites.push(mkLabel('掌子面 '+(15+Lup).toFixed(1),0,RECT_TOP+ARCH_H*.5,Lup-0.2,'#7ee08a',4.2));
-    labelSprites.push(mkLabel('220 分界',BOUND-0.7,WALL+0.6,Math.max(Ll,Lr)/2,'#ffffff',2.8));
+    labelSprites.push(mkLabel('掌子面 '+(Z0+Lup).toFixed(1),0,RECT_TOP+ARCH_H*.5,Lup-0.2,'#7ee08a',4.2));
+    let xr=HALF;
+    for(const s of segs){
+      const x0=xr-s.w, x1=xr; xr-=s.w;
+      if(s.w<=0.001) continue;
+      const L=Math.max(0,s.z-Z0);
+      labelSprites.push(mkLabel('掌子面 '+(Z0+L).toFixed(1),(x0+x1)/2,1.1,L+0.6,s.lcText,3.6));
+    }
+    // 段与段的分界线（①②之间、②③之间）
+    let xb=HALF;
+    for(let i=0;i<segs.length-1;i++){
+      xb-=segs[i].w;
+      if(segs[i].w>0.001 && segs[i+1].w>0.001){
+        const L1=Math.max(0,segs[i].z-Z0), L2=Math.max(0,segs[i+1].z-Z0);
+        labelSprites.push(mkLabel('①②③'.charAt(i)+'分界',xb,WALL+0.6,Math.max(L1,L2)/2,'#ffffff',2.4));
+      }
+    }
   }
 
   function rebuild(rec){
     cur=rec; clearParts();
-    const Lup=Math.max(0,rec.upZ-15), Ll=Math.max(0,rec.lZ-15), Lr=Math.max(0,rec.rZ-15);
+    const Lup=Math.max(0,num(rec.upZ,Z0)-Z0), Hup=Math.max(0,rec.upH||0);
     const Lrock=ROCK_LEN;
-    const Hup=Math.max(0,rec.upH||0), Hl=Math.max(0,rec.lH||0), Hr=Math.max(0,rec.rH||0);
 
+    /* 上部：整宽拱 + 直墙 */
     const gU=new THREE.ExtrudeGeometry(upShapeF,{depth:Math.max(.05,Lrock-Lup-Hup),bevelEnabled:false}); gU.translate(0,0,Lup+Hup);
     const mUp=new THREE.Mesh(gU,new THREE.MeshPhongMaterial({color:0x3fbf5a,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mUp);
     const eUp=new THREE.LineSegments(new THREE.EdgesGeometry(gU),new THREE.LineBasicMaterial({color:0x7ee08a,transparent:true,opacity:.7})); GROUP.add(eUp); parts.push(mUp,eUp);
@@ -331,32 +387,39 @@ function startView(){
     const fUp=new THREE.Mesh(fU,new THREE.MeshPhongMaterial({color:0x7ee08a,side:THREE.DoubleSide})); GROUP.add(fUp);
     const fUpE=new THREE.LineSegments(new THREE.EdgesGeometry(fU),new THREE.LineBasicMaterial({color:0x7ee08a})); GROUP.add(fUpE); parts.push(fUp,fUpE);
 
-    const gL=new THREE.ExtrudeGeometry(rectShape(BOUND,HALF),{depth:Math.max(.05,Lrock-Ll-Hl),bevelEnabled:false}); gL.translate(0,0,Ll+Hl);
-    const mL=new THREE.Mesh(gL,new THREE.MeshPhongMaterial({color:0xe0a91a,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mL);
-    const eL=new THREE.LineSegments(new THREE.EdgesGeometry(gL),new THREE.LineBasicMaterial({color:0xffd166,transparent:true,opacity:.8})); GROUP.add(eL); parts.push(mL,eL);
-    const fLg=new THREE.ShapeGeometry(rectShape(BOUND,HALF)); fLg.translate(0,0,Ll);
-    const fL=new THREE.Mesh(fLg,new THREE.MeshPhongMaterial({color:0xffd166,side:THREE.DoubleSide})); GROUP.add(fL);
-    const fLE=new THREE.LineSegments(new THREE.EdgesGeometry(fLg),new THREE.LineBasicMaterial({color:0xffd166})); GROUP.add(fLE); parts.push(fL,fLE);
+    /* 下半部：三段从 +x 侧往 -x 依次排，各自桩号/孔深，高度均到墙顶 WALL */
+    const segs=segDefs(rec);
+    const out=[];
+    let xr=HALF;
+    for(const s of segs){
+      const x0=xr-s.w, x1=xr; xr-=s.w;
+      const H=Math.max(0,s.h);
+      if(s.w<=0.001){ out.push({s:s, z:s.z, h:H, V:0}); continue; }
+      const L=Math.max(0,s.z-Z0);
+      const g=new THREE.ExtrudeGeometry(rectShape(x0,x1),{depth:Math.max(.05,Lrock-L-H),bevelEnabled:false}); g.translate(0,0,L+H);
+      const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:s.c,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(m);
+      const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:s.lc,transparent:true,opacity:.8})); GROUP.add(e); parts.push(m,e);
+      const f=new THREE.ShapeGeometry(rectShape(x0,x1)); f.translate(0,0,L);
+      const fm=new THREE.Mesh(f,new THREE.MeshPhongMaterial({color:s.lc,side:THREE.DoubleSide})); GROUP.add(fm);
+      const fe=new THREE.LineSegments(new THREE.EdgesGeometry(f),new THREE.LineBasicMaterial({color:s.lc})); GROUP.add(fe); parts.push(fm,fe);
+      blastSeg(rectShape(x0,x1),L,H);
+      out.push({s:s, z:s.z, h:H, V:s.w*WALL*H});
+    }
+    labels(segs,Lup);
 
-    const gR=new THREE.ExtrudeGeometry(rectShape(-HALF,BOUND),{depth:Math.max(.05,Lrock-Lr-Hr),bevelEnabled:false}); gR.translate(0,0,Lr+Hr);
-    const mR=new THREE.Mesh(gR,new THREE.MeshPhongMaterial({color:0x2f7fd8,transparent:true,opacity:.9,side:THREE.DoubleSide})); GROUP.add(mR);
-    const eR=new THREE.LineSegments(new THREE.EdgesGeometry(gR),new THREE.LineBasicMaterial({color:0x9fd0ff,transparent:true,opacity:.8})); GROUP.add(eR); parts.push(mR,eR);
-    const fRg=new THREE.ShapeGeometry(rectShape(-HALF,BOUND)); fRg.translate(0,0,Lr);
-    const fR=new THREE.Mesh(fRg,new THREE.MeshPhongMaterial({color:0x5ba8ff,side:THREE.DoubleSide})); GROUP.add(fR);
-    const fRE=new THREE.LineSegments(new THREE.EdgesGeometry(fRg),new THREE.LineBasicMaterial({color:0x9fd0ff})); GROUP.add(fRE); parts.push(fR,fRE);
-
-    blastSeg(upShapeF,Lup,Hup); blastSeg(rectShape(BOUND,HALF),Ll,Hl); blastSeg(rectShape(-HALF,BOUND),Lr,Hr);
-    labels(Ll,Lr,Lup);
-
-    const VU=A_UP*Hup, VL=A_L*Hl, VR=A_R*Hr, q=Math.max(0,rec.qK||0);
+    const q=Math.max(0,rec.qK||0), VU=A_UP*Hup;
     const line=(cls,label,z,h,V)=>'<div class="srow"><span class="sl '+cls+'">'+label+'</span>'+
-      '<span class="sv">桩 '+(15+z).toFixed(1)+' · 深 '+h.toFixed(1)+'</span>'+
+      '<span class="sv">桩 '+(Z0+z).toFixed(1)+' · 深 '+h.toFixed(1)+'</span>'+
       '<span class="sr">'+V.toFixed(2)+' m³</span>'+
       '<span class="sk">'+(V*q).toFixed(1)+' kg</span></div>';
-    document.getElementById('sumline').innerHTML =
-      line('grn','上部',Lup,Hup,VU) + line('yel','窄幅',Ll,Hl,VL) + line('blu','宽幅',Lr,Hr,VR) +
-      '<div class="stot"><span class="t1">合计 '+(VU+VL+VR).toFixed(2)+' m³</span>'+
-      '<span class="t1" style="color:#ffd166">炸药 '+((VU+VL+VR)*q).toFixed(1)+' kg</span>'+
+    let html=line('grn','上部',Lup,Hup,VU), tot=VU;
+    for(const it of out){
+      html+=line(it.s.cls, it.s.name+' '+it.s.w.toFixed(2)+'m', Math.max(0,it.z-Z0), it.h, it.V);
+      tot+=it.V;
+    }
+    document.getElementById('sumline').innerHTML = html +
+      '<div class="stot"><span class="t1">合计 '+tot.toFixed(2)+' m³</span>'+
+      '<span class="t1" style="color:#ffd166">炸药 '+(tot*q).toFixed(1)+' kg</span>'+
       '<span>q='+q.toFixed(2)+'</span><span>全长 '+Lrock+' m</span></div>';
     applyViewOffset();
   }
