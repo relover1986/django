@@ -117,6 +117,173 @@
         .page-wrapper.compact-wrapper .sidebar-main .sidebar-links .sidebar-submenu li a:hover {
             color: var(--theme-default) !important;
         }
+
+        /* ===== iPad / tablet sidebar fix =====
+           iPad landscape is about 1180px wide, which fell between the
+           theme's desktop sidebar (>991px) and its overlay logic (<=1184px).
+           Treat <=1184px as an off-canvas drawer and disable sticky touch hover. */
+        @media (hover: none), (pointer: coarse) {
+            .page-wrapper.compact-wrapper .page-header .header-wrapper .header-logo-wrapper {
+                display: flex !important;
+                align-items: center;
+            }
+            .page-wrapper.compact-wrapper .page-header .header-wrapper .toggle-sidebar {
+                display: block !important;
+                position: relative !important;
+                right: auto !important;
+                top: auto !important;
+                width: 44px;
+                height: 44px;
+                flex: 0 0 44px;
+                margin-right: 10px;
+                border-radius: 10px;
+                background-color: rgba(48, 126, 243, 0.16);
+                cursor: pointer;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .page-wrapper.compact-wrapper .page-header .header-wrapper .toggle-sidebar svg {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                width: 22px;
+                height: 22px;
+                transform: translate(-50%, -50%);
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon:hover {
+                width: auto !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon:hover .logo-wrapper {
+                display: none !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon:hover .logo-icon-wrapper {
+                display: block !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon:hover .sidebar-main .sidebar-links li a span,
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon:hover .sidebar-main .sidebar-links .sidebar-submenu a,
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon:hover .according-menu {
+                display: none !important;
+            }
+        }
+        @media (max-width: 1184px) {
+            .page-wrapper.compact-wrapper .page-header {
+                margin-left: 0 !important;
+                width: 100% !important;
+                z-index: 998 !important;
+            }
+            .page-wrapper.compact-wrapper .page-header .header-wrapper {
+                padding: 12px 20px !important;
+            }
+            .page-wrapper.compact-wrapper .page-header .header-wrapper .header-logo-wrapper {
+                display: flex !important;
+                align-items: center;
+            }
+            .page-wrapper.compact-wrapper .page-header .header-wrapper .toggle-sidebar {
+                display: block !important;
+                position: relative !important;
+                right: auto !important;
+                top: auto !important;
+                width: 44px;
+                height: 44px;
+                flex: 0 0 44px;
+                margin-right: 10px;
+                border-radius: 10px;
+                background-color: rgba(48, 126, 243, 0.16);
+                cursor: pointer;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .page-wrapper.compact-wrapper .page-header .header-wrapper .toggle-sidebar svg {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                width: 22px;
+                height: 22px;
+                transform: translate(-50%, -50%);
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper {
+                width: 246px !important;
+                max-width: 85vw;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                z-index: 1000 !important;
+                transform: translateX(0);
+                transition: transform 0.3s ease !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                touch-action: pan-y !important;
+                overscroll-behavior: contain !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon,
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon:hover {
+                width: 246px !important;
+                transform: translateX(-285px) !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon .logo-wrapper {
+                display: block !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon .logo-icon-wrapper {
+                display: none !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper.close_icon .sidebar-main .sidebar-links li a span {
+                display: inline-block !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper .logo-wrapper {
+                position: relative !important;
+                min-height: 76px;
+                padding: 18px 70px 18px 24px !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper .logo-wrapper .toggle-sidebar {
+                position: absolute !important;
+                right: 16px !important;
+                top: 18px !important;
+                width: 40px;
+                height: 40px;
+                display: flex !important;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+                z-index: 2;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper .logo-wrapper .toggle-sidebar svg {
+                width: 24px;
+                height: 24px;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper .sidebar-main {
+                height: calc(100dvh - 76px) !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                overscroll-behavior: contain !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper .sidebar-main .sidebar-links {
+                height: auto !important;
+                overflow: visible !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper div.sidebar-wrapper .sidebar-main .sidebar-links .sidebar-list .sidebar-submenu {
+                position: relative !important;
+                z-index: auto !important;
+            }
+            .sidebar-wrapper .simplebar-content-wrapper {
+                overflow: visible !important;
+                touch-action: pan-y !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper .page-body {
+                margin-left: 0 !important;
+                margin-top: 72px !important;
+            }
+            .page-wrapper.compact-wrapper .page-body-wrapper footer {
+                margin-left: 0 !important;
+            }
+            .bg-overlay {
+                z-index: 999 !important;
+                touch-action: manipulation;
+            }
+            body.sidebar-open-tablet {
+                overflow: hidden;
+            }
+        }
     </style>
 </head>
 <body>
@@ -546,6 +713,91 @@
     <script src="{% static "js/sidebar-menu.js" %}"></script>
     <script src="{% static "js/sidebar-pin.js" %}"></script>
     <script src="{% static "js/script.js" %}"></script>
+
+    <script>
+    /* iPad / tablet sidebar fix: one deterministic toggle handler. */
+    (function () {
+        var mq = window.matchMedia('(max-width: 1184px)');
+        var sidebar = document.querySelector('.sidebar-wrapper');
+        var header = document.querySelector('.page-header');
+        if (!sidebar || !header) return;
+
+        function ensureOverlay() {
+            var overlay = document.querySelector('.bg-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.className = 'bg-overlay';
+                document.body.appendChild(overlay);
+            }
+            return overlay;
+        }
+        function isOpen() {
+            return !sidebar.classList.contains('close_icon');
+        }
+        function setOpen(open) {
+            sidebar.classList.toggle('close_icon', !open);
+            header.classList.toggle('close_icon', !open);
+            document.body.classList.toggle('sidebar-open-tablet', open && mq.matches);
+            ensureOverlay().classList.toggle('active', open && mq.matches);
+            document.querySelectorAll('.toggle-sidebar').forEach(function (btn) {
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+        }
+        function syncForViewport() {
+            if (mq.matches) {
+                setOpen(false);
+            } else {
+                document.body.classList.remove('sidebar-open-tablet');
+                ensureOverlay().classList.remove('active');
+                sidebar.classList.remove('close_icon');
+                header.classList.remove('close_icon');
+                document.querySelectorAll('.toggle-sidebar').forEach(function (btn) {
+                    btn.setAttribute('aria-expanded', 'true');
+                });
+            }
+        }
+
+        document.querySelectorAll('.toggle-sidebar').forEach(function (btn) {
+            btn.setAttribute('role', 'button');
+            btn.setAttribute('tabindex', '0');
+            btn.setAttribute('aria-label', '打开或收起侧边栏');
+        });
+
+        document.addEventListener('click', function (event) {
+            var toggle = event.target.closest('.toggle-sidebar');
+            var back = event.target.closest('.sidebar-wrapper .back-btn');
+            var overlay = event.target.closest('.bg-overlay');
+            if (toggle) {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                setOpen(!isOpen());
+            } else if (mq.matches && (back || overlay)) {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                setOpen(false);
+            }
+        }, true);
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && mq.matches && isOpen()) {
+                setOpen(false);
+            }
+            if ((event.key === 'Enter' || event.key === ' ') && event.target.closest && event.target.closest('.toggle-sidebar')) {
+                event.preventDefault();
+                setOpen(!isOpen());
+            }
+        });
+
+        if (mq.addEventListener) {
+            mq.addEventListener('change', syncForViewport);
+        } else if (mq.addListener) {
+            mq.addListener(syncForViewport);
+        }
+        syncForViewport();
+    })();
+    </script>
 
     <!-- PWA: Service Worker + Push -->
     <script>

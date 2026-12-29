@@ -35,6 +35,7 @@ body {
 
 /* Header */
 .header {
+  position: relative;
   padding: 32px 24px;
   background: linear-gradient(135deg, #0f1724 0%, #1a2332 100%);
   border-bottom: 1px solid var(--border);
@@ -61,6 +62,34 @@ body {
   margin-top: 8px;
 }
 
+
+.home-btn {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 999px;
+  background: rgba(62, 207, 142, 0.12);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.home-btn:hover {
+  background: var(--accent);
+  color: #0f1724;
+  transform: translateY(-1px);
+}
+@media (max-width: 640px) {
+  .header { padding-top: 68px; }
+  .home-btn { top: 14px; left: 14px; padding: 7px 12px; font-size: 13px; }
+}
 /* TOC */
 .toc {
   background: var(--card);
@@ -415,6 +444,7 @@ body {
 <body>
 
 <div class="header">
+  <a class="home-btn" href="/home/" aria-label="返回主页">← 返回主页</a>
   <h1>宏鹏矿业数字化管理清单</h1>
   <div class="sub">矿安[2026]77号 · 58项可数字化管理内容 · 四大板块</div>
   <div class="badge">v1.0</div>
